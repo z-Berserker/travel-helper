@@ -8,6 +8,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -17,10 +18,12 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 从 Authorization 头解析 JWT，并校验黑名单与账号状态。
+ * 从 Authorization 头解析 JWT，并校验黑名单、账号状态与角色。
+ * ADMIN 角色获得 ROLE_ADMIN，其余登录用户获得 ROLE_USER。
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -28,11 +31,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final UserMapper userMapper;
     private final CacheService cacheService;
+    private final JdbcTemplate jdbcTemplate;
 
-    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserMapper userMapper, CacheService cacheService) {
+    public JwtAuthenticationFilter(JwtUtil jwtUtil,
+                                   UserMapper userMapper,
+                                   CacheService cacheService,
+                                   JdbcTemplate jdbcTemplate) {
         this.jwtUtil = jwtUtil;
         this.userMapper = userMapper;
         this.cacheService = cacheService;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -49,10 +57,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     if (uid != null) {
                         User user = userMapper.selectById(uid.longValue());
                         if (user != null && user.getStatus() != null && user.getStatus() == 1) {
+                            List<String> roles = jdbcTemplate.queryForList(
+                                    "SELECT r.role_code FROM sys_role r "
+                                            + "JOIN sys_user_role ur ON ur.role_id = r.id "
+                                            + "WHERE ur.user_id = ? AND ur.deleted = 0 AND r.deleted = 0",
+                                    String.class, user.getId());
+                            user.setRoles(roles);
+
+                            List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+                            if (roles.contains("ADMIN")) {
+                                authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+                            }
+                            authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+
                             UsernamePasswordAuthenticationToken authentication =
-                                    new UsernamePasswordAuthenticationToken(
-                                            user, null,
-                                            List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                                    new UsernamePasswordAuthenticationToken(user, null, authorities);
                             authentication.setDetails(
                                     new WebAuthenticationDetailsSource().buildDetails(request));
                             SecurityContextHolder.getContext().setAuthentication(authentication);

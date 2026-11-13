@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 用户服务：负责初始化管理员账号与基础查询。
@@ -76,6 +77,17 @@ public class UserService implements CommandLineRunner {
 
     public User findById(Long id) {
         return userMapper.selectById(id);
+    }
+
+    /**
+     * 查询用户角色编码，例如 ADMIN、VISITOR。
+     */
+    public List<String> findRoleCodes(Long userId) {
+        return jdbcTemplate.queryForList(
+                "SELECT r.role_code FROM sys_role r "
+                        + "JOIN sys_user_role ur ON ur.role_id = r.id "
+                        + "WHERE ur.user_id = ? AND ur.deleted = 0 AND r.deleted = 0",
+                String.class, userId);
     }
 
     public void updatePassword(Long userId, String encodedPassword) {

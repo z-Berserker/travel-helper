@@ -48,7 +48,7 @@ const router = createRouter({
           path: 'users',
           name: 'users',
           component: () => import('@/views/user/UserListView.vue'),
-          meta: { title: '用户管理' }
+          meta: { title: '用户管理', roles: ['ADMIN'] }
         },
         {
           path: 'profile',
@@ -71,6 +71,17 @@ router.beforeEach((to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if ((to.path === '/login' || to.path === '/register') && token) {
+    return { path: '/dashboard' }
+  }
+  let roles: string[] = []
+  try {
+    const stored = JSON.parse(localStorage.getItem('wenlv_user') || 'null') as { roles?: string[] } | null
+    roles = stored?.roles || []
+  } catch {
+    roles = []
+  }
+  const requiredRoles = (to.meta.roles as string[] | undefined) || []
+  if (requiredRoles.length > 0 && !requiredRoles.some((role) => roles.includes(role))) {
     return { path: '/dashboard' }
   }
   return true

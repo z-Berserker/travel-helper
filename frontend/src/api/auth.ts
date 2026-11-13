@@ -10,6 +10,7 @@ export interface UserInfo {
   status: number
   lastLoginTime?: string
   firstLogin: number
+  roles?: string[]
 }
 
 export interface LoginResponse {

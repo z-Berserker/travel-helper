@@ -60,6 +60,7 @@ public class AuthService {
         }
         userService.updateLoginTime(user.getId());
         user.setLastLoginTime(LocalDateTime.now());
+        user.setRoles(userService.findRoleCodes(user.getId()));
         String token = jwtUtil.generate(user);
         saveLog(user, user.getUsername(), true, "登录成功", httpRequest);
         boolean firstLogin = user.getFirstLogin() != null && user.getFirstLogin() == 1;
@@ -94,6 +95,7 @@ public class AuthService {
             throw new BusinessException(400, "账号已存在");
         }
 
+        user.setRoles(userService.findRoleCodes(user.getId()));
         String token = jwtUtil.generate(user);
         return new LoginResponse(token, user, false);
     }

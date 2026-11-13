@@ -5,7 +5,7 @@
         <h3 class="page-title">景区管理</h3>
         <p class="page-subtitle">共 {{ total }} 个景区，按热度排序</p>
       </div>
-      <el-button type="primary" @click="openCreate">新增景区</el-button>
+      <el-button v-if="isAdmin" type="primary" @click="openCreate">新增景区</el-button>
     </div>
 
     <div class="toolbar">
@@ -56,8 +56,8 @@
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="goDetail(scope.row.id)">详情</el-button>
-          <el-button link type="primary" @click="openEdit(scope.row)">编辑</el-button>
-          <el-button link type="danger" @click="remove(scope.row)">删除</el-button>
+          <el-button v-if="isAdmin" link type="primary" @click="openEdit(scope.row)">编辑</el-button>
+          <el-button v-if="isAdmin" link type="danger" @click="remove(scope.row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -128,8 +128,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox, type UploadRequestOptions } from 'element-plus'
 import {
   createAttraction,
@@ -154,6 +155,8 @@ interface AttractionForm {
 }
 
 const router = useRouter()
+const auth = useAuthStore()
+const isAdmin = computed(() => (auth.user?.roles || []).includes('ADMIN'))
 const loading = ref(false)
 const saving = ref(false)
 const dialogVisible = ref(false)

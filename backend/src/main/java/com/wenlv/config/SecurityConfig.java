@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -64,6 +65,12 @@ public class SecurityConfig {
                                 "/uploads/**",
                                 "/error")
                         .permitAll()
+                        .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/attractions/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/attractions/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/attractions/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/files/upload").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/files").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(this::unauthorized)

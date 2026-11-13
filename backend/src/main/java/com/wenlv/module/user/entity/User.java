@@ -1,12 +1,14 @@
 package com.wenlv.module.user.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 用户实体，存放在「文旅用户信息」库。
@@ -30,6 +32,8 @@ public class User {
     private LocalDateTime updateTime;
     @TableLogic
     private Integer deleted;
+    @TableField(exist = false)
+    private List<String> roles;
 
     public Long getId() {
         return id;
@@ -133,5 +137,13 @@ public class User {
 
     public void setDeleted(Integer deleted) {
         this.deleted = deleted;
+    }
+
+    public List<String> getRoles() {
+        return roles;
+    }
+
+    public void setRoles(List<String> roles) {
+        this.roles = roles;
     }
 }

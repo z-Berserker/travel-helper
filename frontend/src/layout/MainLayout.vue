@@ -7,9 +7,9 @@
       </div>
       <el-menu :default-active="activeMenu" router class="menu">
         <el-menu-item index="/dashboard">工作台</el-menu-item>
-        <el-menu-item index="/attractions">景区管理</el-menu-item>
+        <el-menu-item index="/attractions">{{ isAdmin ? '景区管理' : '景区浏览' }}</el-menu-item>
         <el-menu-item index="/ai">AI 伴游</el-menu-item>
-        <el-menu-item index="/users">用户管理</el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/users">用户管理</el-menu-item>
         <el-menu-item index="/profile">个人中心</el-menu-item>
       </el-menu>
     </el-aside>
@@ -45,6 +45,7 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const isAdmin = computed(() => (auth.user?.roles || []).includes('ADMIN'))
 
 const activeMenu = computed(() => {
   if (route.path.startsWith('/attractions')) {
