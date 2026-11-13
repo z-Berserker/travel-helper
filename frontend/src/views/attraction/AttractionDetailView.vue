@@ -14,7 +14,11 @@
         :src="attraction.coverImageSigned || attraction.coverImage"
         fit="cover"
         class="hero"
-      />
+      >
+        <template #error>
+          <div class="hero-fallback">暂无封面</div>
+        </template>
+      </el-image>
 
       <el-descriptions :column="2" border class="info">
         <el-descriptions-item label="所在城市">{{ attraction.city }}</el-descriptions-item>
@@ -65,6 +69,19 @@ onMounted(async () => {
   height: 280px;
   border-radius: 8px;
   margin-bottom: 20px;
+}
+
+.hero-fallback {
+  width: 100%;
+  height: 280px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  background: #f1f5f9;
+  color: #94a3b8;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .info {

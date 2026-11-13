@@ -40,7 +40,11 @@
             :src="scope.row.coverImageSigned || scope.row.coverImage"
             fit="cover"
             class="cover"
-          />
+          >
+            <template #error>
+              <div class="cover-fallback">暂无封面</div>
+            </template>
+          </el-image>
           <span v-else class="muted">无图</span>
         </template>
       </el-table-column>
@@ -295,6 +299,18 @@ onMounted(load)
   width: 56px;
   height: 40px;
   border-radius: 4px;
+}
+
+.cover-fallback {
+  width: 56px;
+  height: 40px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #94a3b8;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .pager {
