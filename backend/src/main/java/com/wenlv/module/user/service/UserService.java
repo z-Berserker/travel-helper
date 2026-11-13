@@ -65,6 +65,15 @@ public class UserService implements CommandLineRunner {
                 .last("limit 1"));
     }
 
+    /**
+     * 创建注册用户，并关联默认的 VISITOR 角色。
+     */
+    public void createRegisteredUser(User user) {
+        userMapper.insert(user);
+        jdbcTemplate.update("INSERT IGNORE INTO sys_user_role (user_id, role_id, create_time, update_time, deleted) "
+                + "SELECT ?, id, NOW(), NOW(), 0 FROM sys_role WHERE role_code = 'VISITOR' AND deleted = 0", user.getId());
+    }
+
     public User findById(Long id) {
         return userMapper.selectById(id);
     }

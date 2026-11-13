@@ -23,6 +23,9 @@
           登录
         </el-button>
       </el-form>
+      <p class="register-hint">
+        还没有账号？<router-link to="/register">立即注册</router-link>
+      </p>
       <p class="hint">默认账号 admin / 123456，首次登录建议修改密码</p>
     </div>
   </div>
@@ -128,6 +131,12 @@ h1 {
 .submit {
   width: 100%;
   margin-top: 4px;
+}
+
+.register-hint {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 13px;
 }
 
 .hint {

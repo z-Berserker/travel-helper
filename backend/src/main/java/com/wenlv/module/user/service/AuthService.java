@@ -5,24 +5,30 @@ import com.wenlv.common.BusinessException;
 import com.wenlv.module.user.dto.ChangePasswordRequest;
 import com.wenlv.module.user.dto.LoginRequest;
 import com.wenlv.module.user.dto.LoginResponse;
+import com.wenlv.module.user.dto.RegisterRequest;
 import com.wenlv.module.user.entity.LoginLog;
 import com.wenlv.module.user.entity.User;
 import com.wenlv.module.user.mapper.LoginLogMapper;
 import com.wenlv.security.JwtUtil;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 /**
  * 认证服务：登录、改密、退出与登录日志。
  */
 @Service
 public class AuthService {
+
+    private static final Set<String> RESERVED_USERNAMES =
+            Set.of("admin", "root", "system", "administrator");
 
     private final UserService userService;
     private final LoginLogMapper loginLogMapper;
@@ -58,6 +64,38 @@ public class AuthService {
         saveLog(user, user.getUsername(), true, "登录成功", httpRequest);
         boolean firstLogin = user.getFirstLogin() != null && user.getFirstLogin() == 1;
         return new LoginResponse(token, user, firstLogin);
+    }
+
+    public LoginResponse register(RegisterRequest request) {
+        if (!request.password().equals(request.confirmPassword())) {
+            throw new BusinessException(400, "两次输入的密码不一致");
+        }
+        String username = request.username().trim();
+        if (RESERVED_USERNAMES.contains(username.toLowerCase())) {
+            throw new BusinessException(400, "该账号为系统保留账号");
+        }
+        if (userService.findByUsername(username) != null) {
+            throw new BusinessException(400, "账号已存在");
+        }
+
+        User user = new User();
+        user.setUsername(username);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setNickname(StringUtils.hasText(request.nickname()) ? request.nickname().trim() : username);
+        user.setStatus(1);
+        user.setFirstLogin(0);
+        user.setCreateTime(LocalDateTime.now());
+        user.setUpdateTime(LocalDateTime.now());
+        user.setDeleted(0);
+
+        try {
+            userService.createRegisteredUser(user);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(400, "账号已存在");
+        }
+
+        String token = jwtUtil.generate(user);
+        return new LoginResponse(token, user, false);
     }
 
     public void changePassword(User currentUser, ChangePasswordRequest request) {

@@ -10,6 +10,12 @@ const router = createRouter({
       meta: { public: true, title: '登录' }
     },
     {
+      path: '/register',
+      name: 'register',
+      component: () => import('@/views/register/RegisterView.vue'),
+      meta: { public: true, title: '注册' }
+    },
+    {
       path: '/',
       component: () => import('@/layout/MainLayout.vue'),
       redirect: '/dashboard',
@@ -64,7 +70,7 @@ router.beforeEach((to) => {
   if (!to.meta.public && !token) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  if (to.path === '/login' && token) {
+  if ((to.path === '/login' || to.path === '/register') && token) {
     return { path: '/dashboard' }
   }
   return true

@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { login as loginApi, logout as logoutApi, type UserInfo } from '@/api/auth'
+import {
+  login as loginApi,
+  logout as logoutApi,
+  register as registerApi,
+  type RegisterPayload,
+  type UserInfo
+} from '@/api/auth'
 
 const TOKEN_KEY = 'wenlv_token'
 const USER_KEY = 'wenlv_user'
@@ -43,5 +49,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { token, user, isLoggedIn, firstLogin, login, logout }
+  async function register(payload: RegisterPayload) {
+    const result = await registerApi(payload)
+    token.value = result.data.token
+    user.value = result.data.user
+    localStorage.setItem(TOKEN_KEY, result.data.token)
+    localStorage.setItem(USER_KEY, JSON.stringify(result.data.user))
+    return result.data
+  }
+
+  return { token, user, isLoggedIn, firstLogin, login, register, logout }
 })

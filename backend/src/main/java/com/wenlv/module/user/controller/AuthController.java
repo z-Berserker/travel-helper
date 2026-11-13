@@ -4,6 +4,7 @@ import com.wenlv.common.Result;
 import com.wenlv.module.user.dto.ChangePasswordRequest;
 import com.wenlv.module.user.dto.LoginRequest;
 import com.wenlv.module.user.dto.LoginResponse;
+import com.wenlv.module.user.dto.RegisterRequest;
 import com.wenlv.module.user.entity.User;
 import com.wenlv.module.user.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +34,11 @@ public class AuthController {
     public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request,
                                        HttpServletRequest httpRequest) {
         return Result.ok(authService.login(request, httpRequest));
+    }
+
+    @PostMapping("/register")
+    public Result<LoginResponse> register(@Valid @RequestBody RegisterRequest request) {
+        return Result.ok(authService.register(request));
     }
 
     @GetMapping("/me")

@@ -18,8 +18,19 @@ export interface LoginResponse {
   firstLogin: boolean
 }
 
+export interface RegisterPayload {
+  username: string
+  password: string
+  confirmPassword: string
+  nickname?: string
+}
+
 export function login(data: { username: string; password: string }) {
   return request.post<unknown, ApiResult<LoginResponse>>('/auth/login', data)
+}
+
+export function register(data: RegisterPayload) {
+  return request.post<unknown, ApiResult<LoginResponse>>('/auth/register', data)
 }
 
 export function getMe() {
