@@ -6,6 +6,7 @@
 
 | 方法 | 路径 | 说明 | 鉴权 |
 | --- | --- | --- | --- |
+| POST | `/auth/register` | 注册普通用户（默认 VISITOR 角色）并自动登录 | 否 |
 | POST | `/auth/login` | 账号密码登录，返回 token 与用户信息 | 否 |
 | GET | `/auth/me` | 当前用户信息 | 是 |
 | POST | `/auth/change-password` | 修改密码（含首次登录强制改密） | 是 |
