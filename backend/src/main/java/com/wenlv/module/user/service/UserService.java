@@ -47,6 +47,13 @@ public class UserService implements CommandLineRunner {
             jdbcTemplate.update("INSERT IGNORE INTO sys_user_role (user_id, role_id, create_time, update_time, deleted) "
                     + "SELECT ?, id, NOW(), NOW(), 0 FROM sys_role WHERE role_code = 'ADMIN' AND deleted = 0", user.getId());
             log.info("已初始化管理员账号 admin，首次登录需修改密码");
+        } else if (admin.getStatus() == null || admin.getStatus() != 1) {
+            User update = new User();
+            update.setId(admin.getId());
+            update.setStatus(1);
+            update.setUpdateTime(LocalDateTime.now());
+            userMapper.updateById(update);
+            log.warn("检测到管理员账号 admin 被禁用，已自动恢复启用状态");
         } else {
             log.info("管理员账号已存在，跳过初始化");
         }

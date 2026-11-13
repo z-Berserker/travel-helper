@@ -18,6 +18,7 @@
         <template #default="scope">
           <el-switch
             :model-value="scope.row.status === 1"
+            :disabled="scope.row.username === 'admin'"
             @change="toggle(scope.row)"
           />
         </template>

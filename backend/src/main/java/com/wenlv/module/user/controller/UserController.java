@@ -8,6 +8,7 @@ import com.wenlv.common.PageResult;
 import com.wenlv.common.Result;
 import com.wenlv.module.user.entity.User;
 import com.wenlv.module.user.mapper.UserMapper;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -39,13 +40,22 @@ public class UserController {
 
     @PutMapping("/{id}/status")
     public Result<Void> updateStatus(@PathVariable Long id,
-                                     @RequestParam Integer status) {
+                                     @RequestParam Integer status,
+                                     @AuthenticationPrincipal User currentUser) {
         if (status == null || (status != 0 && status != 1)) {
             throw new BusinessException(400, "状态值只能为 0 或 1");
         }
         User user = userMapper.selectById(id);
         if (user == null) {
             throw new BusinessException(404, "用户不存在");
+        }
+        if (status == 0) {
+            if ("admin".equalsIgnoreCase(user.getUsername())) {
+                throw new BusinessException(400, "不能禁用管理员账号 admin");
+            }
+            if (currentUser != null && currentUser.getId().equals(id)) {
+                throw new BusinessException(400, "不能禁用当前登录账号");
+            }
         }
         User update = new User();
         update.setId(id);
