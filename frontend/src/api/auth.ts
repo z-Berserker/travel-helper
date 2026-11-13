@@ -1,0 +1,35 @@
+import request, { type ApiResult } from '@/utils/request'
+
+export interface UserInfo {
+  id: number
+  username: string
+  nickname: string
+  avatar?: string
+  phone?: string
+  email?: string
+  status: number
+  lastLoginTime?: string
+  firstLogin: number
+}
+
+export interface LoginResponse {
+  token: string
+  user: UserInfo
+  firstLogin: boolean
+}
+
+export function login(data: { username: string; password: string }) {
+  return request.post<unknown, ApiResult<LoginResponse>>('/auth/login', data)
+}
+
+export function getMe() {
+  return request.get<unknown, ApiResult<UserInfo>>('/auth/me')
+}
+
+export function changePassword(data: { oldPassword: string; newPassword: string }) {
+  return request.post<unknown, ApiResult<null>>('/auth/change-password', data)
+}
+
+export function logout() {
+  return request.post<unknown, ApiResult<null>>('/auth/logout')
+}

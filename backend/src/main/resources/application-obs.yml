@@ -1,0 +1,14 @@
+# 【华为云接入-混合验证】本地数据库 + OBS + MaaS
+# 启动方式：--spring.profiles.active=local,obs
+# 该 profile 不覆盖数据库与缓存，便于暂未开通 RDS/DCS 时验证云存储与云模型。
+obs:
+  endpoint: ${OBS_ENDPOINT:}
+  ak: ${OBS_AK:}
+  sk: ${OBS_SK:}
+  bucket: ${OBS_BUCKET:}
+  public-url: ${OBS_PUBLIC_URL:}
+
+llm:
+  api-key: ${MAAS_API_KEY:}
+  base-url: ${MAAS_BASE_URL:}
+  model: ${MAAS_MODEL:deepseek-v4.1-flash-1017}

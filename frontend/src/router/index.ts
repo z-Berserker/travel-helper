@@ -1,0 +1,73 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/login/LoginView.vue'),
+      meta: { public: true, title: '登录' }
+    },
+    {
+      path: '/',
+      component: () => import('@/layout/MainLayout.vue'),
+      redirect: '/dashboard',
+      children: [
+        {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('@/views/dashboard/DashboardView.vue'),
+          meta: { title: '工作台' }
+        },
+        {
+          path: 'attractions',
+          name: 'attractions',
+          component: () => import('@/views/attraction/AttractionListView.vue'),
+          meta: { title: '景区管理' }
+        },
+        {
+          path: 'attractions/:id',
+          name: 'attraction-detail',
+          component: () => import('@/views/attraction/AttractionDetailView.vue'),
+          meta: { title: '景区详情' }
+        },
+        {
+          path: 'ai',
+          name: 'ai',
+          component: () => import('@/views/ai/AiChatView.vue'),
+          meta: { title: 'AI 伴游' }
+        },
+        {
+          path: 'users',
+          name: 'users',
+          component: () => import('@/views/user/UserListView.vue'),
+          meta: { title: '用户管理' }
+        },
+        {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('@/views/profile/ProfileView.vue'),
+          meta: { title: '个人中心' }
+        }
+      ]
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/dashboard'
+    }
+  ]
+})
+
+router.beforeEach((to) => {
+  const token = localStorage.getItem('wenlv_token')
+  if (!to.meta.public && !token) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (to.path === '/login' && token) {
+    return { path: '/dashboard' }
+  }
+  return true
+})
+
+export default router

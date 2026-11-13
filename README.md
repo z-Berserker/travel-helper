@@ -1,0 +1,186 @@
+# 文旅全栈系统 Demo
+
+> 长隆 AI 伴游方向的文旅全栈演示项目：Vue 3 管理前端 + Spring Boot 3 后端 + 双 MySQL 库 + LLM 伴游占位 + 华为云接入预留。
+
+## 一、已实现功能
+
+| 模块 | 状态 |
+| --- | --- |
+| 用户登录 / JWT 鉴权 / 退出登录 | 已完成 |
+| 用户信息、角色、登录日志入库 | 已完成 |
+| 景区分页、筛选、详情、新增、编辑、逻辑删除 | 已完成 |
+| 景区图片上传（本地存储） | 已完成 |
+| AI 伴游普通对话 + SSE 流式对话 + 会话落库 | 已完成（未配置 key 时优雅降级） |
+| 工作台统计与城市分布图 | 已完成 |
+| 用户管理、个人中心改密 | 已完成 |
+| 华为云 RDS / OBS / DCS / MaaS / LTS 等 | 仅配置占位与接口，不开通资源 |
+| SIS / Moderation / CSS | 接口预留，本地有降级实现 |
+
+## 二、技术栈
+
+- 后端：Spring Boot 3.5.6、Java 17、MyBatis-Plus 3.5.9、dynamic-datasource 4.3.1、Spring Security + JWT、springdoc 2.8.6 + Knife4j 4.5.0。
+- 前端：Vue 3.5、Vite 6、TypeScript 5.7、Element Plus 2.9、Pinia、Vue Router、Axios、ECharts。
+- 数据库：MySQL 8.0，`utf8mb4`。
+
+## 三、目录
+
+```
+文旅项目Demo/
+├─ docs/       设计文档（9 份，新增 VPC/OBS/MaaS 接入步骤）
+├─ sql/        建库建表与种子脚本
+├─ backend/    Spring Boot 后端
+├─ frontend/   Vue 3 前端
+├─ docker/     Docker 编排
+└─ scripts/    初始化与启动脚本
+```
+
+## 四、数据库
+
+| 连接名 | 物理库名 | 表数 |
+| --- | --- | --- |
+| 文旅用户信息 | `wenlv_user_info` | 4 |
+| 文旅景区数据 | `wenlv_tourism` | 9 |
+
+景区种子数据 24 条，脚本幂等。
+
+## 五、本地启动
+
+### 1. 准备本地环境变量
+
+复制 `scripts/.env.local.example` 为 `scripts/.env.local`，填写：
+
+```
+DB_USERNAME=root
+DB_PASSWORD=你的密码
+DB_HOST=localhost
+```
+
+`.env.local` 已被 `.gitignore` 忽略，不会进入版本库。
+
+### 2. 初始化数据库
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1
+```
+
+### 3. 构建并启动后端
+
+```powershell
+cd backend
+$env:JAVA_HOME="你的 JDK 17 安装目录"
+mvn -s maven-settings.xml -DskipTests package
+cd ..
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
+```
+
+后端地址：<http://localhost:8080>
+接口文档：<http://localhost:8080/doc.html>
+
+### 4. 启动前端
+
+```powershell
+cd frontend
+npm install --registry=https://registry.npmmirror.com
+npm run dev
+```
+
+前端地址：<http://localhost:5173>
+
+默认账号：`admin / 123456`（首次登录会提示修改密码）。
+
+## 六、Docker 启动
+
+```powershell
+$env:DB_PASSWORD="你的密码"
+docker compose -f docker/docker-compose.yml up --build
+```
+
+- 前端：<http://localhost:8081>
+- 后端：<http://localhost:8080>
+- MySQL：<http://localhost:3306>
+
+> 容器内后端通过 `DB_HOST=mysql` 访问数据库，`local` profile 的 JDBC 地址已支持该环境变量。
+
+## 七、LLM 接入
+
+未配置 key 时，AI 接口返回中文降级提示，不会报 500。接入时只需修改以下文件：
+
+| 文件 | 用途 |
+| --- | --- |
+| `backend/src/main/java/com/wenlv/config/LlmProperties.java` | 【LLM接入-配置属性】 |
+| `backend/src/main/java/com/wenlv/ai/client/LlmClient.java` | 【LLM接入-统一客户端】 |
+| `backend/src/main/java/com/wenlv/ai/service/AiChatService.java` | 【LLM接入-业务编排】 |
+| `backend/src/main/java/com/wenlv/ai/controller/AiChatController.java` | 【LLM接入-接口层】 |
+| `backend/src/main/java/com/wenlv/ai/prompt/SystemPrompts.java` | 【LLM接入-提示词】 |
+| `backend/src/main/resources/application.yml` | 【LLM接入-配置项】 |
+| `frontend/src/views/ai/AiChatView.vue` | 【LLM接入-前端对话页】 |
+| `frontend/src/api/ai.ts` | 【LLM接入-前端接口封装】 |
+
+配置方式（本地）：
+
+```yaml
+llm:
+  api-key: "你的 MaaS API Key"
+  base-url: "https://你的 MaaS 服务地址/v1"
+  model: "deepseek-v4.1-flash-1017"
+```
+
+说明：`LlmClient` 默认按 OpenAI 兼容协议调用 `/chat/completions`；若 MaaS 协议不一致，只在该类内加适配分支。
+
+## 八、华为云接入
+
+详见 `docs/07_华为云接入确认表.md` 与 `docs/08_华为云部署说明.md`。
+
+- 本期只提供配置占位、接口抽象与部署文档。
+- 未开通、未购买、未调用任何华为云付费资源。
+- 云端启动使用 `--spring.profiles.active=cloud`，所有密钥通过环境变量或 DEW 注入。
+
+## 九、验收结果（本机实测）
+
+| 验收项 | 结果 |
+| --- | --- |
+| 后端 `mvn -DskipTests package` | BUILD SUCCESS（54 个源文件） |
+| 前端 `npm run build` | 成功（vue-tsc + vite） |
+| 建表 | 4 + 9 = 13 张 |
+| 景区种子 | 24 条 |
+| `POST /api/v1/auth/login` | code=0，返回 token |
+| 错误密码 | code=1001，非 500 |
+| 未带 token 访问景区 | HTTP 401 + code=401 |
+| `GET /api/v1/attractions?page=1&size=3` | total=24，分页正常 |
+| 未配置 LLM 对话 | degraded=true，中文提示，非 500 |
+| 文件上传 | 返回 `/uploads/...`，访问 HTTP 200 |
+| admin 密码 | BCrypt `$2a$10$` 密文 |
+| 前端路由 `/login`、`/`、`/ai` | HTTP 200，Vite 代理后端正常 |
+
+## 十、已知限制
+
+- 未配置 LLM key，AI 仅返回降级提示。
+- OBS、Redis、CSS、Moderation、SIS 为接口与占位实现，未接真实云服务。
+- 地图未接入，景区坐标仅作为数据字段展示。
+- 酒店、餐厅、门票、攻略仅建表与预留，未做业务闭环。
+- 本期为单机 Demo，未实现多租户、审计报表与压测。
+
+## 十一、安全说明
+
+- 真实数据库密码只存在于 `scripts/.env.local` 与运行时环境变量。
+- `application-local.yml` 不含真实密码，全部通过 `${DB_PASSWORD:}` 注入。
+- 代码、文档、Docker 文件中不含 LLM Key、华为云 AK/SK。
+- 生产环境请使用华为云 DEW 托管密钥，并通过 IAM 最小权限运行。
+## 十二、快捷方式（双击入口）
+
+项目根目录已生成三个入口：
+
+| 文件 | 模式 | 用途 |
+| --- | --- | --- |
+| `一键启动并打开文旅Demo.lnk` | 传统模式 `local` | 本地文件存储；启动后端（8080）+ 前端（5173）并打开浏览器 |
+| `双击启动文旅Demo-OBS模式.lnk` | OBS 模式 `local,obs` | 上传走华为云 OBS，图片用后端签名 URL 展示；同样启动前后端并打开浏览器 |
+| `打开文旅Demo网站.url` | — | 直接打开 <http://localhost:5173>，需服务已在运行 |
+
+说明：
+
+- 两个 `.lnk` 都指向 Node 启动器（`scripts/launch-demo.mjs` / `scripts/launch-demo-obs.mjs`），不依赖 PowerShell 脚本。
+- 传统模式日志：`scripts/launch-demo.log`；OBS 模式日志：`scripts/launch-demo-obs.log`。
+- OBS 模式需要 `scripts/.env.cloud.local` 中的 OBS 配置完整；启动前会停止旧的文旅后端，避免端口复用导致仍是 local 模式。
+- OBS 模式上传的对象存储在 `<你的 OBS 桶名>` 桶，私有桶直链 403 属预期，前端使用 `coverImageSigned` 展示。
+- 如果快捷方式失效，执行 `powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1` 重新生成。
+- 双击后如果浏览器未自动打开，手动访问 <http://localhost:5173> 即可。

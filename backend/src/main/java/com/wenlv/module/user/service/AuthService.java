@@ -1,0 +1,114 @@
+package com.wenlv.module.user.service;
+
+import com.wenlv.cache.CacheService;
+import com.wenlv.common.BusinessException;
+import com.wenlv.module.user.dto.ChangePasswordRequest;
+import com.wenlv.module.user.dto.LoginRequest;
+import com.wenlv.module.user.dto.LoginResponse;
+import com.wenlv.module.user.entity.LoginLog;
+import com.wenlv.module.user.entity.User;
+import com.wenlv.module.user.mapper.LoginLogMapper;
+import com.wenlv.security.JwtUtil;
+import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+
+/**
+ * 认证服务：登录、改密、退出与登录日志。
+ */
+@Service
+public class AuthService {
+
+    private final UserService userService;
+    private final LoginLogMapper loginLogMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+    private final CacheService cacheService;
+
+    public AuthService(UserService userService,
+                       LoginLogMapper loginLogMapper,
+                       PasswordEncoder passwordEncoder,
+                       JwtUtil jwtUtil,
+                       CacheService cacheService) {
+        this.userService = userService;
+        this.loginLogMapper = loginLogMapper;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil = jwtUtil;
+        this.cacheService = cacheService;
+    }
+
+    public LoginResponse login(LoginRequest request, HttpServletRequest httpRequest) {
+        User user = userService.findByUsername(request.username());
+        if (user == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
+            saveLog(user, request.username(), false, "用户名或密码错误", httpRequest);
+            throw new BusinessException(1001, "用户名或密码错误");
+        }
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            saveLog(user, request.username(), false, "账号已禁用", httpRequest);
+            throw new BusinessException(1002, "账号已禁用，请联系管理员");
+        }
+        userService.updateLoginTime(user.getId());
+        user.setLastLoginTime(LocalDateTime.now());
+        String token = jwtUtil.generate(user);
+        saveLog(user, user.getUsername(), true, "登录成功", httpRequest);
+        boolean firstLogin = user.getFirstLogin() != null && user.getFirstLogin() == 1;
+        return new LoginResponse(token, user, firstLogin);
+    }
+
+    public void changePassword(User currentUser, ChangePasswordRequest request) {
+        User user = userService.findById(currentUser.getId());
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
+            throw new BusinessException(400, "原密码错误");
+        }
+        if (request.oldPassword().equals(request.newPassword())) {
+            throw new BusinessException(400, "新密码不能与原密码相同");
+        }
+        userService.updatePassword(user.getId(), passwordEncoder.encode(request.newPassword()));
+    }
+
+    public void logout(String authorizationHeader) {
+        if (!StringUtils.hasText(authorizationHeader) || !authorizationHeader.startsWith("Bearer ")) {
+            return;
+        }
+        String token = authorizationHeader.substring(7);
+        try {
+            Claims claims = jwtUtil.parse(token);
+            long ttl = claims.getExpiration().getTime() - System.currentTimeMillis();
+            if (ttl > 0) {
+                cacheService.set("jwt:blacklist:" + token, "1", Duration.ofMillis(ttl));
+            }
+        } catch (Exception ignored) {
+            // token 已失效时无需再拉黑
+        }
+    }
+
+    private void saveLog(User user, String username, boolean success, String message,
+                         HttpServletRequest request) {
+        LoginLog log = new LoginLog();
+        log.setUserId(user == null ? null : user.getId());
+        log.setUsername(username);
+        log.setIp(clientIp(request));
+        String ua = request.getHeader("User-Agent");
+        log.setUserAgent(ua != null && ua.length() > 255 ? ua.substring(0, 255) : ua);
+        log.setSuccess(success ? 1 : 0);
+        log.setMessage(message);
+        log.setLoginTime(LocalDateTime.now());
+        loginLogMapper.insert(log);
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (StringUtils.hasText(forwarded)) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+}
