@@ -66,6 +66,7 @@ public class SecurityConfig {
                                 "/error")
                         .permitAll()
                         .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/dataset/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/attractions/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/attractions/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/attractions/**").hasRole("ADMIN")

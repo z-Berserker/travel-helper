@@ -14,6 +14,7 @@
 | 工作台统计与城市分布图 | 已完成 |
 | 用户管理、个人中心改密 | 已完成 |
 | RBAC 角色权限（ADMIN / VISITOR） | 已完成 |
+| 5A 景区数据集（362 条导入，共 386 条） | 已完成 |
 | 华为云 RDS / OBS / DCS / MaaS / LTS 等 | 仅配置占位与接口，不开通资源 |
 | SIS / Moderation / CSS | 接口预留，本地有降级实现 |
 
@@ -185,3 +186,17 @@ llm:
 - OBS 模式上传的对象存储在 `<你的 OBS 桶名>` 桶，私有桶直链 403 属预期，前端使用 `coverImageSigned` 展示。
 - 如果快捷方式失效，执行 `powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1` 重新生成。
 - 双击后如果浏览器未自动打开，手动访问 <http://localhost:5173> 即可。
+
+## 十三、5A 景区数据集
+
+- 来源：GitHub `tuansuwu/china-5a-scenic-areas`（CC BY-SA 4.0）
+- 原始 373 条，跳过 11 条与现有数据重复，导入 362 条，共 **386 条景区**
+- 数据文件位于 `dataset/china-5a/`，包含原始 CSV/JSON、LICENSE、SOURCE.md、清洗 CSV、导入 SQL
+- OBS 备份路径：`dataset/china-5a/20261123/`（桶 `<你的 OBS 桶名>`）
+- 新增数据封面留空、票价为 0、简介为事实性模板
+- 按 CC BY-SA 4.0 保留 LICENSE 与 SOURCE.md，并相同方式共享
+
+接口：
+
+- `GET /api/v1/attractions/stats`
+- `POST /api/v1/dataset/backup?date=yyyyMMdd`（仅 ADMIN）

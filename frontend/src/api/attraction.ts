@@ -38,6 +38,24 @@ export function pageAttractions(params: AttractionQuery) {
   return request.get<unknown, ApiResult<PageResult<Attraction>>>('/attractions', { params })
 }
 
+export interface CityStat {
+  name: string
+  value: number
+}
+
+export interface AttractionStats {
+  total: number
+  cities: number
+  fiveA: number
+  pricedCount: number
+  avgPrice: string
+  cityDistribution: CityStat[]
+}
+
+export function getAttractionStats() {
+  return request.get<unknown, ApiResult<AttractionStats>>('/attractions/stats')
+}
+
 export function getAttraction(id: number | string) {
   return request.get<unknown, ApiResult<Attraction>>(`/attractions/${id}`)
 }

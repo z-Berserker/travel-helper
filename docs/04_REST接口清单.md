@@ -80,3 +80,10 @@
 - 后端通过 Spring Security `hasRole("ADMIN")` 限制用户管理与景区写操作。
 - 前端按 `user.roles` 隐藏「用户管理」菜单和景区新增/编辑/删除按钮。
 - 普通用户直接访问 `/users` 或调用写接口，后端返回 403。
+
+## 九、景区统计与数据集备份
+
+| 方法 | 路径 | 说明 | 鉴权 |
+| --- | --- | --- | --- |
+| GET | `/attractions/stats` | 景区总数、城市数、5A 数、收费景区均价、城市分布 | 是 |
+| POST | `/dataset/backup?date=yyyyMMdd` | 把项目 dataset 目录上传到 OBS | 是（仅 ADMIN） |

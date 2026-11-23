@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 /**
  * 景区接口。
  */
@@ -35,6 +37,11 @@ public class AttractionController {
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String level) {
         return Result.ok(attractionService.page(page, size, keyword, city, level));
+    }
+
+    @GetMapping("/stats")
+    public Result<Map<String, Object>> stats() {
+        return Result.ok(attractionService.stats());
     }
 
     @GetMapping("/{id}")

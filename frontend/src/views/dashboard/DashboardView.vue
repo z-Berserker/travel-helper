@@ -14,7 +14,7 @@
         <div class="stat-value">{{ stats.fiveA }}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">平均票价</div>
+        <div class="stat-label">收费景区均价</div>
         <div class="stat-value">￥{{ stats.avgPrice }}</div>
       </div>
     </div>
@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import * as echarts from 'echarts'
-import { pageAttractions, type Attraction } from '@/api/attraction'
+import { getAttractionStats, type CityStat } from '@/api/attraction'
 
 const chartRef = ref<HTMLDivElement>()
 let chart: echarts.ECharts | null = null
@@ -46,22 +46,17 @@ const stats = reactive({
   avgPrice: '0.00'
 })
 
-function renderChart(records: Attraction[]) {
+function renderChart(distribution: CityStat[]) {
   if (!chartRef.value) {
     return
   }
-  const cityCount = new Map<string, number>()
-  records.forEach((item) => {
-    cityCount.set(item.city, (cityCount.get(item.city) || 0) + 1)
-  })
-  const sorted = [...cityCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
   chart = echarts.init(chartRef.value)
   chart.setOption({
     grid: { left: 40, right: 20, top: 20, bottom: 30 },
     tooltip: { trigger: 'axis' },
     xAxis: {
       type: 'category',
-      data: sorted.map((item) => item[0]),
+      data: distribution.map((item) => item.name),
       axisLine: { lineStyle: { color: '#e5e7eb' } },
       axisLabel: { color: '#6b7280' }
     },
@@ -73,7 +68,7 @@ function renderChart(records: Attraction[]) {
     series: [
       {
         type: 'bar',
-        data: sorted.map((item) => item[1]),
+        data: distribution.map((item) => item.value),
         barWidth: 28,
         itemStyle: { color: '#2f6bff', borderRadius: [4, 4, 0, 0] }
       }
@@ -82,15 +77,13 @@ function renderChart(records: Attraction[]) {
 }
 
 async function loadData() {
-  const result = await pageAttractions({ page: 1, size: 100 })
-  const records = result.data.records
-  stats.total = result.data.total
-  stats.cities = new Set(records.map((item) => item.city)).size
-  stats.fiveA = records.filter((item) => item.level === '5A').length
-  const prices = records.map((item) => Number(item.ticketPrice || 0))
-  const avg = prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : 0
-  stats.avgPrice = avg.toFixed(2)
-  renderChart(records)
+  const result = await getAttractionStats()
+  const data = result.data
+  stats.total = data.total
+  stats.cities = data.cities
+  stats.fiveA = data.fiveA
+  stats.avgPrice = data.avgPrice
+  renderChart(data.cityDistribution)
 }
 
 function handleResize() {
