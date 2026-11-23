@@ -200,3 +200,12 @@ llm:
 
 - `GET /api/v1/attractions/stats`
 - `POST /api/v1/dataset/backup?date=yyyyMMdd`（仅 ADMIN）
+
+## 十四、封面图片
+
+- 新增 362 条 5A 景区封面已全部补齐，本地路径 `/covers/{id}.jpg`
+- 抓取规则：标题含景区关键词、优先可信来源、排除素材站、MD5 去重
+- 统一压缩为 800×500 JPEG，单张约 60–150KB
+- 来源记录：`dataset/china-5a/cover-progress.json`
+- 维护脚本：`scripts/fetch-5a-covers.py`
+- 图片来自公开搜索结果，仅用于 Demo 学习展示，正式上线需替换为授权图片
