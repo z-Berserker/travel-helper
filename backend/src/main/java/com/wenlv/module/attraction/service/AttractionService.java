@@ -36,9 +36,33 @@ public class AttractionService {
         this.fileStorageService = fileStorageService;
     }
 
-    public PageResult<Attraction> page(long page, long size, String keyword, String city, String level) {
-        PageResult<Attraction> result = PageResult.of(searchService.search(page, size, keyword, city, level));
+    public PageResult<Attraction> page(long page, long size, String keyword, String city, String province,
+                                       String level, String category, BigDecimal minPrice, BigDecimal maxPrice) {
+        PageResult<Attraction> result = PageResult.of(
+                searchService.search(page, size, keyword, city, province, level, category, minPrice, maxPrice));
         result.getRecords().forEach(this::fillSignedCover);
+        return result;
+    }
+
+    public List<Map<String, Object>> regions() {
+        List<Attraction> list = attractionMapper.selectList(new LambdaQueryWrapper<Attraction>()
+                .select(Attraction::getProvince, Attraction::getCity));
+
+        Map<String, java.util.Set<String>> temp = new LinkedHashMap<>();
+        for (Attraction item : list) {
+            String prov = item.getProvince();
+            String c = item.getCity();
+            if (StringUtils.hasText(prov) && StringUtils.hasText(c)) {
+                temp.computeIfAbsent(prov, k -> new java.util.LinkedHashSet<>()).add(c);
+            }
+        }
+        List<Map<String, Object>> result = new java.util.ArrayList<>();
+        for (Map.Entry<String, java.util.Set<String>> entry : temp.entrySet()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("province", entry.getKey());
+            item.put("cities", new java.util.ArrayList<>(entry.getValue()));
+            result.add(item);
+        }
         return result;
     }
 

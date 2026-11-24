@@ -16,13 +16,61 @@
         style="width: 220px"
         @keyup.enter="search"
       />
-      <el-input
+      <el-select
+        v-model="query.province"
+        placeholder="选择省份"
+        clearable
+        style="width: 150px"
+        @change="onProvinceChange"
+      >
+        <el-option
+          v-for="r in regions"
+          :key="r.province"
+          :label="r.province"
+          :value="r.province"
+        />
+      </el-select>
+      <el-select
         v-model="query.city"
-        placeholder="城市"
+        placeholder="选择城市"
         clearable
         style="width: 140px"
-        @keyup.enter="search"
-      />
+        :disabled="!query.province"
+      >
+        <el-option
+          v-for="c in cityOptions"
+          :key="c"
+          :label="c"
+          :value="c"
+        />
+      </el-select>
+      <el-select v-model="query.category" placeholder="分类" clearable style="width: 130px">
+        <el-option label="自然" value="自然" />
+        <el-option label="人文" value="人文" />
+        <el-option label="主题乐园" value="主题乐园" />
+        <el-option label="动物园" value="动物园" />
+        <el-option label="演艺" value="演艺" />
+        <el-option label="5A景区" value="5A景区" />
+      </el-select>
+      <div class="price-range">
+        <el-input-number
+          v-model="query.minPrice"
+          :min="0"
+          :precision="2"
+          placeholder="最低价"
+          style="width: 110px"
+          controls-position="right"
+        />
+        <span class="separator">-</span>
+        <el-input-number
+          v-model="query.maxPrice"
+          :min="0"
+          :precision="2"
+          placeholder="最高价"
+          style="width: 110px"
+          controls-position="right"
+        />
+      </div>
       <el-select v-model="query.level" placeholder="等级" clearable style="width: 130px">
         <el-option label="5A" value="5A" />
         <el-option label="4A" value="4A" />
@@ -141,7 +189,9 @@ import {
   deleteAttraction,
   pageAttractions,
   updateAttraction,
-  type Attraction
+  getRegions,
+  type Attraction,
+  type Region
 } from '@/api/attraction'
 import { uploadFile } from '@/api/upload'
 
@@ -167,13 +217,23 @@ const dialogVisible = ref(false)
 const editing = ref(false)
 const records = ref<Attraction[]>([])
 const total = ref(0)
+const regions = ref<Region[]>([])
 
 const query = reactive({
   page: 1,
   size: 10,
   keyword: '',
   city: '',
-  level: ''
+  province: '',
+  level: '',
+  category: '',
+  minPrice: undefined as number | undefined,
+  maxPrice: undefined as number | undefined
+})
+
+const cityOptions = computed(() => {
+  const region = regions.value.find(r => r.province === query.province)
+  return region ? region.cities : []
 })
 
 const form = reactive<AttractionForm>({
@@ -207,9 +267,22 @@ function search() {
 function reset() {
   query.keyword = ''
   query.city = ''
+  query.province = ''
   query.level = ''
+  query.category = ''
+  query.minPrice = undefined
+  query.maxPrice = undefined
   query.page = 1
   load()
+}
+
+function onProvinceChange() {
+  query.city = ''
+}
+
+async function loadRegions() {
+  const result = await getRegions()
+  regions.value = result.data
 }
 
 function openCreate() {
@@ -291,7 +364,10 @@ function goDetail(id: number) {
   router.push(`/attractions/${id}`)
 }
 
-onMounted(load)
+onMounted(() => {
+  loadRegions()
+  load()
+})
 </script>
 
 <style scoped>
@@ -323,5 +399,16 @@ onMounted(load)
   display: flex;
   width: 100%;
   align-items: center;
+}
+
+.price-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.price-range .separator {
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
 }
 </style>

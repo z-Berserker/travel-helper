@@ -19,6 +19,7 @@ public class Attraction {
     private Long id;
     private String name;
     private String city;
+    private String province;
     private String level;
     private String category;
     private String description;
@@ -60,6 +61,14 @@ public class Attraction {
 
     public void setCity(String city) {
         this.city = city;
+    }
+
+    public String getProvince() {
+        return province;
+    }
+
+    public void setProvince(String province) {
+        this.province = province;
     }
 
     public String getLevel() {

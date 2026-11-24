@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+
 /**
  * 【华为云接入-搜索本地实现】使用 MySQL LIKE 完成景区检索。
  */
@@ -23,7 +25,8 @@ public class LocalSearchService implements SearchService {
     }
 
     @Override
-    public IPage<Attraction> search(long page, long size, String keyword, String city, String level) {
+    public IPage<Attraction> search(long page, long size, String keyword, String city, String province,
+                                   String level, String category, BigDecimal minPrice, BigDecimal maxPrice) {
         Page<Attraction> pager = new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), 100));
         LambdaQueryWrapper<Attraction> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(keyword)) {
@@ -34,8 +37,20 @@ public class LocalSearchService implements SearchService {
         if (StringUtils.hasText(city)) {
             wrapper.eq(Attraction::getCity, city);
         }
+        if (StringUtils.hasText(province)) {
+            wrapper.eq(Attraction::getProvince, province);
+        }
         if (StringUtils.hasText(level)) {
             wrapper.eq(Attraction::getLevel, level);
+        }
+        if (StringUtils.hasText(category)) {
+            wrapper.eq(Attraction::getCategory, category);
+        }
+        if (minPrice != null) {
+            wrapper.ge(Attraction::getTicketPrice, minPrice);
+        }
+        if (maxPrice != null) {
+            wrapper.le(Attraction::getTicketPrice, maxPrice);
         }
         wrapper.orderByDesc(Attraction::getHeat).orderByDesc(Attraction::getId);
         return attractionMapper.selectPage(pager, wrapper);

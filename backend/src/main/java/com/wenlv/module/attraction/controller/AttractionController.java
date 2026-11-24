@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -35,8 +37,17 @@ public class AttractionController {
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String city,
-            @RequestParam(required = false) String level) {
-        return Result.ok(attractionService.page(page, size, keyword, city, level));
+            @RequestParam(required = false) String province,
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice) {
+        return Result.ok(attractionService.page(page, size, keyword, city, province, level, category, minPrice, maxPrice));
+    }
+
+    @GetMapping("/regions")
+    public Result<List<Map<String, Object>>> regions() {
+        return Result.ok(attractionService.regions());
     }
 
     @GetMapping("/stats")

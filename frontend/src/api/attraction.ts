@@ -4,6 +4,7 @@ export interface Attraction {
   id: number
   name: string
   city: string
+  province?: string
   level?: string
   category?: string
   description?: string
@@ -31,11 +32,24 @@ export interface AttractionQuery {
   size: number
   keyword?: string
   city?: string
+  province?: string
   level?: string
+  category?: string
+  minPrice?: number
+  maxPrice?: number
 }
 
 export function pageAttractions(params: AttractionQuery) {
   return request.get<unknown, ApiResult<PageResult<Attraction>>>('/attractions', { params })
+}
+
+export interface Region {
+  province: string
+  cities: string[]
+}
+
+export function getRegions() {
+  return request.get<unknown, ApiResult<Region[]>>('/attractions/regions')
 }
 
 export interface CityStat {
