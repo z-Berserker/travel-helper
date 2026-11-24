@@ -12,13 +12,18 @@
       <el-image
         v-if="attraction.coverImageSigned || attraction.coverImage"
         :src="attraction.coverImageSigned || attraction.coverImage"
+        :preview-src-list="previewImages"
+        :initial-index="0"
+        preview-teleported
+        hide-on-click-modal
         fit="cover"
-        class="hero"
+        class="hero clickable"
       >
         <template #error>
           <div class="hero-fallback">暂无封面</div>
         </template>
       </el-image>
+      <p v-if="previewImages.length" class="image-tip">点击图片查看大图</p>
 
       <el-descriptions :column="2" border class="info">
         <el-descriptions-item label="所在城市">{{ attraction.city }}</el-descriptions-item>
@@ -43,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAttraction, type Attraction } from '@/api/attraction'
 
@@ -51,6 +56,11 @@ const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
 const attraction = ref<Attraction | null>(null)
+
+const previewImages = computed(() => {
+  const url = attraction.value?.coverImageSigned || attraction.value?.coverImage
+  return url ? [url] : []
+})
 
 onMounted(async () => {
   loading.value = true
@@ -68,7 +78,18 @@ onMounted(async () => {
   width: 100%;
   height: 280px;
   border-radius: 8px;
-  margin-bottom: 20px;
+  margin-bottom: 8px;
+}
+
+.clickable {
+  cursor: zoom-in;
+}
+
+.image-tip {
+  margin: 0 0 20px;
+  text-align: center;
+  color: var(--wenlv-muted);
+  font-size: 12px;
 }
 
 .hero-fallback {
