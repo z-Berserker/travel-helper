@@ -90,11 +90,12 @@ async function selectSession(id: number) {
   await loadMessages(id)
 }
 
-function newSession() {
+async function newSession() {
   sessionId.value = null
   messages.value = []
   input.value = ''
   streamingText.value = ''
+  await refreshSessions()
 }
 
 async function scrollToBottom() {
