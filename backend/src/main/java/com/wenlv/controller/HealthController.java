@@ -25,7 +25,7 @@ public class HealthController {
     @GetMapping("/health")
     public Result<Map<String, Object>> health() {
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("app", "wenlv-demo");
+        data.put("app", "mxyxy-demo");
         data.put("status", "UP");
         try {
             jdbcTemplate.queryForObject("SELECT 1", Integer.class);

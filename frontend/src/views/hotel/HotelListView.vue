@@ -5,7 +5,7 @@
       <el-button type="warning" @click="goWaimai">
         <el-icon><ShoppingCart /></el-icon> 美团外卖
       </el-button>
-      <span class="tip">酒店性价比排行 + 美团预订 + 外卖，一站式文旅服务</span>
+      <span class="tip">酒店性价比排行 + 美团预订 + 外卖，一站式觅行云小游服务</span>
     </div>
 
     <!-- 筛选栏 -->

@@ -2,8 +2,8 @@
   <div class="login-page">
     <div class="login-card">
       <div class="brand-block">
-        <div class="logo">文旅</div>
-        <h1>文旅全栈系统</h1>
+        <div class="logo">觅行云小游</div>
+        <h1>觅行云小游</h1>
         <p>AI 伴游 · 景区管理 · 数据看板</p>
       </div>
       <el-form ref="formRef" :model="form" :rules="rules" class="login-form" @keyup.enter="submit">

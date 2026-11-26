@@ -2,8 +2,8 @@
   <el-container class="layout">
     <el-aside width="216px" class="sidebar">
       <div class="brand">
-        <span class="brand-mark">文旅</span>
-        <span class="brand-text">AI 伴游系统</span>
+        <span class="brand-mark">觅行</span>
+        <span class="brand-text">云小游 · AI 伴游</span>
       </div>
       <el-menu :default-active="activeMenu" router class="menu">
         <el-menu-item index="/dashboard">工作台</el-menu-item>

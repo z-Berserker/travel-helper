@@ -12,10 +12,10 @@
     </parent>
 
     <groupId>com.wenlv</groupId>
-    <artifactId>wenlv-demo</artifactId>
+    <artifactId>mxyxy-demo</artifactId>
     <version>0.1.0</version>
-    <name>wenlv-demo</name>
-    <description>文旅全栈系统 Demo</description>
+    <name>mxyxy-demo</name>
+    <description>觅行云小游 - AI 伴游全栈系统</description>
 
     <properties>
         <java.version>17</java.version>

@@ -28,7 +28,7 @@ VPC 用于后续 ECS、RDS、DCS 与 OBS、MaaS 的网络规划，本身不收�
 ### 1. 创建桶
 
 1. 控制台进入「存储 → 对象存储服务 OBS → 创建桶」。
-2. 桶名：`wenlv-demo-<你的唯一后缀>`。
+2. 桶名：`mxyxy-demo-<你的唯一后缀>`。
 3. Region：与后续 ECS 一致。
 4. 桶策略：**私有读写**。
 5. 记录桶名与 endpoint，例如：
@@ -52,7 +52,7 @@ VPC 用于后续 ECS、RDS、DCS 与 OBS、MaaS 的网络规划，本身不收�
 
 ```bash
 OBS_ENDPOINT=https://obs.cn-southwest-2.myhuaweicloud.com
-OBS_BUCKET=wenlv-demo-xxxx
+OBS_BUCKET=mxyxy-demo-xxxx
 OBS_AK=<你的 AK>
 OBS_SK=<你的 SK>
 OBS_PUBLIC_URL=
@@ -108,7 +108,7 @@ MAAS_MODEL=deepseek-v4.1-flash-1017
 ```powershell
 $env:SPRING_PROFILES_ACTIVE="cloud"
 $env:OBS_ENDPOINT="https://obs.cn-southwest-2.myhuaweicloud.com"
-$env:OBS_BUCKET="wenlv-demo-xxxx"
+$env:OBS_BUCKET="mxyxy-demo-xxxx"
 $env:OBS_AK="..."
 $env:OBS_SK="..."
 $env:OBS_PUBLIC_URL=""
@@ -202,8 +202,8 @@ $env:MAAS_MODEL="deepseek-v4.1-flash-1017"
 
 ## 十、OBS 模式双击入口
 
-- 快捷方式：`双击启动文旅Demo-OBS模式.lnk`
+- 快捷方式：`双击启动觅行云小游-OBS模式.lnk`
 - 启动器：`scripts/launch-demo-obs.mjs`
-- 行为：读取 `.env.local` + `.env.cloud.local`，以 `local,obs` 启动后端，上传走 OBS；启动前会停止旧的文旅后端，避免端口复用。
+- 行为：读取 `.env.local` + `.env.cloud.local`，以 `local,obs` 启动后端，上传走 OBS；启动前会停止旧的后端，避免端口复用。
 - 日志：`scripts/launch-demo-obs.log`
 - 已实测：2026-11-11 双击入口启动成功，上传返回 `https://<你的 OBS 桶名>.obs.cn-south-1.myhuaweicloud.com/...`。

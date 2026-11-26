@@ -6,7 +6,7 @@ server:
 
 spring:
   application:
-    name: wenlv-demo
+    name: mxyxy-demo
   profiles:
     active: local
   servlet:
@@ -53,7 +53,7 @@ dataset:
 
 # JWT 配置（本地开发用默认值，生产必须通过环境变量覆盖）
 jwt:
-  secret: ${JWT_SECRET:wenlv-demo-dev-secret-please-change-in-production-2026}
+  secret: ${JWT_SECRET:mxyxy-demo-dev-secret-please-change-in-production-2026}
   expire-hours: 12
 
 knife4j:
