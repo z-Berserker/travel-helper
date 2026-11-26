@@ -3,6 +3,8 @@ package com.wenlv.module.hotel.controller;
 import com.wenlv.common.PageResult;
 import com.wenlv.common.Result;
 import com.wenlv.module.hotel.entity.Hotel;
+import com.wenlv.module.hotel.entity.HotelPriceCalendar;
+import com.wenlv.module.hotel.entity.HotelReview;
 import com.wenlv.module.hotel.service.HotelService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,10 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
- * 酒店接口：性价比排行、分页、详情、增删改。
- * 类似千问点外卖的酒店推荐能力，每个酒店带美团预订链接。
+ * 酒店接口：性价比排行、详情（含价格日历+评论）、价格日历、评论、增删改。
+ * 每个酒店带美团深链（直达城市页+酒店名搜索）。
  */
 @RestController
 @RequestMapping("/api/v1/hotels")
@@ -31,10 +34,7 @@ public class HotelController {
         this.hotelService = hotelService;
     }
 
-    /**
-     * 性价比推荐排行（核心能力）。
-     * GET /api/v1/hotels/recommend?city=广州&keyword=长隆&limit=10
-     */
+    /** 性价比推荐排行 */
     @GetMapping("/recommend")
     public Result<List<Hotel>> recommend(
             @RequestParam(required = false) String city,
@@ -43,17 +43,13 @@ public class HotelController {
         return Result.ok(hotelService.recommend(city, keyword, limit));
     }
 
-    /**
-     * 有酒店的城市列表。
-     */
+    /** 有酒店的城市列表 */
     @GetMapping("/cities")
     public Result<List<String>> cities() {
         return Result.ok(hotelService.cities());
     }
 
-    /**
-     * 分页查询酒店。
-     */
+    /** 分页查询酒店 */
     @GetMapping
     public Result<PageResult<Hotel>> page(
             @RequestParam(defaultValue = "1") long page,
@@ -65,9 +61,30 @@ public class HotelController {
         return Result.ok(hotelService.page(page, size, city, keyword, minPrice, maxPrice));
     }
 
+    /** 酒店详情（含价格日历30天 + 评论列表） */
     @GetMapping("/{id}")
-    public Result<Hotel> detail(@PathVariable Long id) {
-        return Result.ok(hotelService.getById(id));
+    public Result<Map<String, Object>> detail(@PathVariable Long id) {
+        return Result.ok(hotelService.detail(id));
+    }
+
+    /** 价格日历 */
+    @GetMapping("/{id}/prices")
+    public Result<List<HotelPriceCalendar>> priceCalendar(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "30") int days) {
+        return Result.ok(hotelService.priceCalendar(id, days));
+    }
+
+    /** 评论列表 */
+    @GetMapping("/{id}/reviews")
+    public Result<List<HotelReview>> reviews(@PathVariable Long id) {
+        return Result.ok(hotelService.reviews(id));
+    }
+
+    /** 添加评论 */
+    @PostMapping("/{id}/reviews")
+    public Result<HotelReview> addReview(@PathVariable Long id, @RequestBody HotelReview review) {
+        return Result.ok(hotelService.addReview(id, review));
     }
 
     @PostMapping

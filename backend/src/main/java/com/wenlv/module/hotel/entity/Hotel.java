@@ -38,6 +38,14 @@ public class Hotel {
     private String tags;
     /** 距目标景区距离（km），用于推荐排序 */
     private BigDecimal distance;
+    /** 设施，逗号分隔 */
+    private String facilities;
+    /** 纬度 */
+    private BigDecimal lat;
+    /** 经度 */
+    private BigDecimal lng;
+    /** 评论数 */
+    private Integer commentCount;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     @TableLogic
@@ -80,6 +88,14 @@ public class Hotel {
     public void setTags(String tags) { this.tags = tags; }
     public BigDecimal getDistance() { return distance; }
     public void setDistance(BigDecimal distance) { this.distance = distance; }
+    public String getFacilities() { return facilities; }
+    public void setFacilities(String facilities) { this.facilities = facilities; }
+    public BigDecimal getLat() { return lat; }
+    public void setLat(BigDecimal lat) { this.lat = lat; }
+    public BigDecimal getLng() { return lng; }
+    public void setLng(BigDecimal lng) { this.lng = lng; }
+    public Integer getCommentCount() { return commentCount; }
+    public void setCommentCount(Integer commentCount) { this.commentCount = commentCount; }
     public LocalDateTime getCreateTime() { return createTime; }
     public void setCreateTime(LocalDateTime createTime) { this.createTime = createTime; }
     public LocalDateTime getUpdateTime() { return updateTime; }

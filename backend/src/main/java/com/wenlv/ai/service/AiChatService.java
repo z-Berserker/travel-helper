@@ -1,6 +1,7 @@
 package com.wenlv.ai.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wenlv.ai.client.LlmClient;
 import com.wenlv.ai.client.LlmMessage;
 import com.wenlv.ai.client.LlmResult;
@@ -13,13 +14,17 @@ import com.wenlv.ai.mapper.AiSessionMapper;
 import com.wenlv.ai.prompt.SystemPrompts;
 import com.wenlv.audit.ContentAuditService;
 import com.wenlv.common.BusinessException;
+import com.wenlv.module.hotel.entity.Hotel;
+import com.wenlv.module.hotel.service.HotelService;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -36,15 +41,21 @@ public class AiChatService {
     private final AiMessageMapper messageMapper;
     private final LlmClient llmClient;
     private final ContentAuditService contentAuditService;
+    private final HotelService hotelService;
+    private final ObjectMapper objectMapper;
 
     public AiChatService(AiSessionMapper sessionMapper,
                          AiMessageMapper messageMapper,
                          LlmClient llmClient,
-                         ContentAuditService contentAuditService) {
+                         ContentAuditService contentAuditService,
+                         HotelService hotelService,
+                         ObjectMapper objectMapper) {
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
         this.llmClient = llmClient;
         this.contentAuditService = contentAuditService;
+        this.hotelService = hotelService;
+        this.objectMapper = objectMapper;
     }
 
     public ChatResponse chat(Long userId, ChatRequest request) {
@@ -52,6 +63,12 @@ public class AiChatService {
         AiSession session = resolveSession(userId, request.sessionId(), request.message());
         List<LlmMessage> history = loadHistory(session.getId(), 10);
         saveMessage(session.getId(), "user", request.message(), null, null);
+        String hotelJson = tryHotelIntent(request.message());
+        if (hotelJson != null) {
+            saveMessage(session.getId(), "assistant", hotelJson, null, "hotel-recommend");
+            touchSession(session);
+            return new ChatResponse(session.getId(), hotelJson, false, "hotel-recommend");
+        }
         if (!llmClient.isConfigured()) {
             saveMessage(session.getId(), "assistant", DEGRADED_ANSWER, null, "not-configured");
             touchSession(session);
@@ -69,6 +86,13 @@ public class AiChatService {
         AiSession session = resolveSession(userId, request.sessionId(), request.message());
         List<LlmMessage> history = loadHistory(session.getId(), 10);
         saveMessage(session.getId(), "user", request.message(), null, null);
+        String hotelJson = tryHotelIntent(request.message());
+        if (hotelJson != null) {
+            onChunk.accept(hotelJson);
+            saveMessage(session.getId(), "assistant", hotelJson, null, "hotel-recommend");
+            touchSession(session);
+            return new ChatResponse(session.getId(), hotelJson, false, "hotel-recommend");
+        }
         if (!llmClient.isConfigured()) {
             onChunk.accept(DEGRADED_ANSWER);
             saveMessage(session.getId(), "assistant", DEGRADED_ANSWER, null, "not-configured");
@@ -174,5 +198,37 @@ public class AiChatService {
         messages.addAll(history);
         messages.add(LlmMessage.user(userMessage));
         return messages;
+    }
+
+    /** 检测酒店/住宿意图，返回含酒店卡片的 JSON，无意图返回 null */
+    private String tryHotelIntent(String message) {
+        if (message == null || !message.matches(".*(?:酒店|住宿|住哪|订房|客栈|民宿|性价比.*住|住.*性价比|推荐.*酒店|酒店.*推荐).*")) {
+            return null;
+        }
+        String city = extractCity(message);
+        List<Hotel> hotels = hotelService.recommend(city, null, 6);
+        if (hotels.isEmpty()) {
+            return null;
+        }
+        String intro = city.isEmpty()
+                ? "根据性价比排行（评分50%+销量15%+价格优势20%+距离15%），为你精选 " + hotels.size() + " 家酒店："
+                : "为你精选 " + city + " 性价比最高的 " + hotels.size() + " 家酒店：";
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("text", intro);
+            payload.put("hotels", hotels);
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String extractCity(String text) {
+        String[] cities = {"广州", "上海", "北京", "杭州", "成都", "三亚", "西安", "丽江",
+                "厦门", "桂林", "深圳", "重庆", "苏州", "长沙", "武汉", "青岛", "昆明", "大连", "天津", "珠海", "佛山"};
+        for (String c : cities) {
+            if (text.contains(c)) return c;
+        }
+        return "";
     }
 }

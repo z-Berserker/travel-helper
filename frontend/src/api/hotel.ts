@@ -17,8 +17,36 @@ export interface Hotel {
   meituanUrl?: string
   tags?: string
   distance?: number
+  facilities?: string
+  lat?: number
+  lng?: number
+  commentCount?: number
   score?: number
   createTime?: string
+}
+
+export interface HotelPriceCalendar {
+  id: number
+  hotelId: number
+  priceDate: string
+  price: number
+  stock: number
+  isWeekend: number
+}
+
+export interface HotelReview {
+  id: number
+  hotelId: number
+  userName: string
+  rating: number
+  content: string
+  createTime?: string
+}
+
+export interface HotelDetail {
+  hotel: Hotel
+  priceCalendar: HotelPriceCalendar[]
+  reviews: HotelReview[]
 }
 
 /** 性价比推荐排行 */
@@ -46,7 +74,22 @@ export function listHotels(params: {
   )
 }
 
-/** 酒店详情 */
-export function getHotel(id: number) {
-  return request.get<unknown, ApiResult<Hotel>>(`/hotels/${id}`)
+/** 酒店详情（含价格日历+评论） */
+export function getHotelDetail(id: number) {
+  return request.get<unknown, ApiResult<HotelDetail>>(`/hotels/${id}`)
+}
+
+/** 价格日历 */
+export function getPriceCalendar(id: number, days = 30) {
+  return request.get<unknown, ApiResult<HotelPriceCalendar[]>>(`/hotels/${id}/prices`, { params: { days } })
+}
+
+/** 评论列表 */
+export function listReviews(id: number) {
+  return request.get<unknown, ApiResult<HotelReview[]>>(`/hotels/${id}/reviews`)
+}
+
+/** 添加评论 */
+export function addReview(id: number, data: { userName: string; rating: number; content: string }) {
+  return request.post<unknown, ApiResult<HotelReview>>(`/hotels/${id}/reviews`, data)
 }
