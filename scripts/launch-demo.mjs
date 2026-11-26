@@ -12,7 +12,7 @@ const javaExe = process.env.JAVA_HOME
   ? join(process.env.JAVA_HOME, 'bin', 'java.exe')
   : 'java'
 const nodeExe = process.execPath
-const jarPath = join(root, 'backend', 'target', 'wenlv-demo-0.1.0.jar')
+const jarPath = join(root, 'backend', 'target', 'mxyxy-demo-0.1.0.jar')
 const vitePath = join(root, 'frontend', 'node_modules', 'vite', 'bin', 'vite.js')
 
 function log(message) {
@@ -115,6 +115,6 @@ if (ready) {
   exec('start "" "http://localhost:5173/"', { windowsHide: true })
 } else {
   log('启动超时')
-  console.error('服务启动超时，请查看 backend/logs/wenlv-demo.log')
+    console.error('服务启动超时，请查看 backend/logs/mxyxy-demo.log')
   process.exit(1)
 }

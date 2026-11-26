@@ -19,7 +19,7 @@ if (-not $env:DB_PASSWORD) {
 }
 
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\java.exe" } else { "java" }
-$jar = Join-Path $root "backend\target\wenlv-demo-0.1.0.jar"
+$jar = Join-Path $root "backend\target\mxyxy-demo-0.1.0.jar"
 
 if (-not (Test-Path $jar)) {
     Write-Host "未找到后端 jar，请先在 backend 目录执行构建" -ForegroundColor Yellow
