@@ -223,13 +223,13 @@ public class HotelService {
 
     private String cityPinyin(String city) {
         if (city == null) return "beijing";
-        Map<String, String> map = Map.of(
-                "北京", "beijing", "上海", "shanghai", "广州", "guangzhou", "深圳", "shenzhen",
-                "杭州", "hangzhou", "南京", "nanjing", "成都", "chengdu", "重庆", "chongqing",
-                "西安", "xian", "苏州", "suzhou", "长沙", "changsha", "武汉", "wuhan",
-                "厦门", "xiamen", "青岛", "qingdao", "昆明", "kunming", "丽江", "lijiang",
-                "三亚", "sanya", "桂林", "guilin", "大连", "dalian", "天津", "tianjin",
-                "珠海", "zhuhai", "佛山", "foshan");
+        Map<String, String> map = Map.ofEntries(
+                Map.entry("北京", "beijing"), Map.entry("上海", "shanghai"), Map.entry("广州", "guangzhou"), Map.entry("深圳", "shenzhen"),
+                Map.entry("杭州", "hangzhou"), Map.entry("南京", "nanjing"), Map.entry("成都", "chengdu"), Map.entry("重庆", "chongqing"),
+                Map.entry("西安", "xian"), Map.entry("苏州", "suzhou"), Map.entry("长沙", "changsha"), Map.entry("武汉", "wuhan"),
+                Map.entry("厦门", "xiamen"), Map.entry("青岛", "qingdao"), Map.entry("昆明", "kunming"), Map.entry("丽江", "lijiang"),
+                Map.entry("三亚", "sanya"), Map.entry("桂林", "guilin"), Map.entry("大连", "dalian"), Map.entry("天津", "tianjin"),
+                Map.entry("珠海", "zhuhai"), Map.entry("佛山", "foshan"));
         return map.getOrDefault(city, "beijing");
     }
 
