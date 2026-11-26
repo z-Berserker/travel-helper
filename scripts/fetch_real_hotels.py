@@ -10,6 +10,17 @@
 
 用法：
   python scripts/fetch_real_hotels.py --key YOUR_AMAP_KEY --output sql/07_real_hotels.sql
+
+定时刷新（自动周期抓取并导入数据库）：
+  python scripts/fetch_real_hotels.py --key YOUR_KEY --schedule weekly   # 每周一凌晨2点
+  python scripts/fetch_real_hotels.py --key YOUR_KEY --schedule daily    # 每天凌晨2点
+  Ctrl+C 停止定时任务
+
+Windows 任务计划程序（推荐，后台常驻不占终端）：
+  schtasks /create /tn "WenlvHotelRefresh" /tr "python D:\\path\\to\\fetch_real_hotels.py --key YOUR_KEY" /sc weekly /d MON /st 02:00
+
+Linux crontab（每周一凌晨2点）：
+  0 2 * * 1 cd /path/to/wenlv-demo && python scripts/fetch_real_hotels.py --key YOUR_KEY >> logs/hotel_refresh.log 2>&1
 """
 
 import argparse
@@ -18,7 +29,7 @@ import re
 import time
 import urllib.request
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # 高德POI类型：100100=星级酒店, 100101=五星, 100102=四星, 100103=三星
@@ -212,13 +223,8 @@ def generate_sql(hotels: list[dict], output: Path) -> None:
     print(f"已写入 {len(hotels)} 条到 {output}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="高德POI真实酒店数据抓取")
-    parser.add_argument("--key", required=True, help="高德Web服务API Key")
-    parser.add_argument("--output", default="sql/07_real_hotels.sql", help="输出SQL路径")
-    parser.add_argument("--per-city", type=int, default=15, help="每城市最多抓取条数")
-    args = parser.parse_args()
-
+def fetch_once(key: str, output: str, per_city: int) -> int:
+    """执行一次完整抓取，返回抓取条数"""
     all_hotels = []
     seen_names = set()
 
@@ -226,10 +232,10 @@ def main():
         print(f"\n[{city}] 正在抓取星级酒店数据...")
         page = 1
         city_count = 0
-        max_pages = 3  # 最多翻3页
+        max_pages = 3
 
-        while city_count < args.per_city and page <= max_pages:
-            data = amap_poi_search(args.key, city, page=page, offset=25)
+        while city_count < per_city and page <= max_pages:
+            data = amap_poi_search(key, city, page=page, offset=25)
             if data.get("status") != "1":
                 print(f"  [第{page}页] API返回错误: {data.get('info', 'unknown')}")
                 break
@@ -242,23 +248,97 @@ def main():
                 hotel = parse_hotel(poi, city)
                 if not hotel:
                     continue
-                # 去重（按名称）
                 if hotel["name"] in seen_names:
                     continue
                 seen_names.add(hotel["name"])
                 all_hotels.append(hotel)
                 city_count += 1
-                if city_count >= args.per_city:
+                if city_count >= per_city:
                     break
 
             print(f"  [第{page}页] 累计 {city_count} 条")
             page += 1
-            time.sleep(0.3)  # 控制频率
+            time.sleep(0.3)
 
         print(f"[{city}] 完成: {city_count} 条")
 
     print(f"\n总计: {len(all_hotels)} 条真实酒店数据")
-    generate_sql(all_hotels, Path(args.output))
+    generate_sql(all_hotels, Path(output))
+    return len(all_hotels)
+
+
+def run_scheduled(key: str, output: str, per_city: int, mode: str):
+    """定时任务模式：周期性自动抓取并导入数据库"""
+    import subprocess
+    import os
+
+    # 定时间隔（秒）
+    interval = 7 * 24 * 3600 if mode == "weekly" else 24 * 3600
+    interval_label = "每周" if mode == "weekly" else "每天"
+
+    # MySQL 配置（从 .env.local 读取）
+    db_password = os.environ.get("DB_PASSWORD", "123456")
+    mysql_bin = r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
+    if not os.path.exists(mysql_bin):
+        mysql_bin = "mysql"  # 尝试 PATH 中的 mysql
+
+    print(f"=== 定时任务启动（{interval_label}刷新）===")
+    print(f"间隔: {interval_label}（{interval} 秒）")
+    print(f"输出: {output}")
+    print(f"按 Ctrl+C 停止\n")
+
+    while True:
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        print(f"\n{'='*50}")
+        print(f"[{now}] 开始第 {interval_label} 刷新...")
+        print(f"{'='*50}")
+
+        try:
+            count = fetch_once(key, output, per_city)
+            print(f"\n抓取完成: {count} 条")
+
+            # 自动导入数据库
+            print("正在导入数据库...")
+            sql_path = Path(output).resolve()
+            if os.name == "nt":
+                # Windows: 用 PowerShell 管道（需设置 UTF-8 编码）
+                cmd = f'powershell -Command "$OutputEncoding=[System.Text.Encoding]::UTF8; [Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-Content \'{sql_path}\' -Encoding UTF8 | & \'{mysql_bin}\' -uroot -p{db_password} --default-character-set=utf8mb4 2>$null"'
+            else:
+                cmd = f'mysql -uroot -p{db_password} --default-character-set=utf8mb4 < "{sql_path}"'
+            result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+            if result.returncode == 0:
+                print(f"✅ 数据库导入成功，{count} 条真实酒店数据已更新")
+            else:
+                print(f"❌ 数据库导入失败: {result.stderr[:200]}")
+
+        except Exception as e:
+            print(f"❌ 抓取失败: {e}")
+
+        # 计算下次运行时间
+        next_run = datetime.now() + timedelta(seconds=interval)
+        next_str = next_run.strftime("%Y-%m-%d %H:%M:%S")
+        print(f"\n下次刷新: {next_str}")
+        print(f"等待中...（Ctrl+C 停止）")
+
+        try:
+            time.sleep(interval)
+        except KeyboardInterrupt:
+            print("\n定时任务已停止")
+            break
+
+
+def main():
+    parser = argparse.ArgumentParser(description="高德POI真实酒店数据抓取")
+    parser.add_argument("--key", required=True, help="高德Web服务API Key")
+    parser.add_argument("--output", default="sql/07_real_hotels.sql", help="输出SQL路径")
+    parser.add_argument("--per-city", type=int, default=15, help="每城市最多抓取条数")
+    parser.add_argument("--schedule", choices=["daily", "weekly"], help="定时模式：daily=每天, weekly=每周")
+    args = parser.parse_args()
+
+    if args.schedule:
+        run_scheduled(args.key, args.output, args.per_city, args.schedule)
+    else:
+        fetch_once(args.key, args.output, args.per_city)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@
 | 用户管理、个人中心改密 | 已完成 |
 | RBAC 角色权限（ADMIN / VISITOR） | 已完成 |
 | 5A 景区数据集（362 条导入，共 386 条） | 已完成 |
-| 酒店性价比排行 + 美团预订链接 + AI 对话推荐卡片 | 已完成（Demo 数据） |
+| 酒店性价比排行 + 美团预订链接 + AI 对话推荐卡片 | 已完成（高德POI真实数据 255 条） |
 | 华为云 RDS / OBS / DCS / MaaS / LTS 等 | 仅配置占位与接口，不开通资源 |
 | SIS / Moderation / CSS | 接口预留，本地有降级实现 |
 
@@ -91,16 +91,64 @@ npm run dev
 
 默认账号：`admin / 123456`（首次登录会提示修改密码）。
 
-## 六、Docker 启动
+## 六、Docker 一键部署（推荐）
+
+> **别人电脑只需装 Docker Desktop（免费），不用本地装 MySQL / JDK / Node.js。**
+> Docker Desktop 个人免费，商业用途 50+ 员工企业才需付费订阅。
+
+### 1. 前置条件
+
+- 安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/)（Windows/Mac 免费）
+- 启动 Docker Desktop，等待左下角图标变绿
+
+### 2. 一键启动
 
 ```powershell
-$env:DB_PASSWORD="你的密码"
-docker compose -f docker/docker-compose.yml up --build
+# 设置数据库密码（只需一次）
+$env:DB_PASSWORD="123456"
+
+# 一键构建并启动 MySQL + 后端 + 前端
+docker compose -f docker/docker-compose.yml up --build -d
 ```
 
-- 前端：<http://localhost:8081>
-- 后端：<http://localhost:8080>
-- MySQL：<http://localhost:3306>
+### 3. 访问
+
+| 服务 | 地址 |
+| --- | --- |
+| 前端 | <http://localhost:8081> |
+| 后端 | <http://localhost:8080> |
+| 接口文档 | <http://localhost:8080/doc.html> |
+| MySQL | localhost:3306 |
+
+默认账号：`admin / 123456`
+
+### 4. 自动初始化说明
+
+MySQL 容器**首次启动**会自动执行 `sql/` 目录下全部 SQL 文件（按文件名字母顺序）：
+- `01_create_user_db.sql` → 建用户库
+- `02_create_tourism_db.sql` → 建文旅库
+- `03_hotel_extend.sql` → 酒店种子数据
+- `03_seed_attractions.sql` → 景区种子数据
+- `04_hotel_enhance.sql` → 酒店增强（设施/价格日历/评论）
+- `04_import_5a_attractions.sql` → 5A 景区导入
+- `05_update_5a_covers.sql` → 5A 景区封面
+- `06_backfill_province.sql` → 回填省份
+- `07_real_hotels.sql` → **高德POI 真实酒店数据 255 条**
+
+无需手动导入，容器启动即就绪。
+
+### 5. 常用命令
+
+```powershell
+# 查看日志
+docker compose -f docker/docker-compose.yml logs -f backend
+
+# 停止
+docker compose -f docker/docker-compose.yml down
+
+# 停止并删除数据（重新初始化）
+docker compose -f docker/docker-compose.yml down -v
+```
 
 > 容器内后端通过 `DB_HOST=mysql` 访问数据库，`local` profile 的 JDBC 地址已支持该环境变量。
 
@@ -160,7 +208,7 @@ llm:
 - 未配置 LLM key，AI 仅返回降级提示。
 - OBS、Redis、CSS、Moderation、SIS 为接口与占位实现，未接真实云服务。
 - 地图未接入，景区坐标仅作为数据字段展示。
-- 酒店已实现性价比排行 + 美团预订链接 + AI 对话推荐卡片（Demo 种子数据，见 `sql/03_hotel_extend.sql`）；餐厅、门票、攻略仅建表与预留，未做业务闭环。
+- 酒店已实现性价比排行 + 美团预订链接 + AI 对话推荐卡片；酒店数据为**高德地图POI真实数据**（255 条，17 个城市），通过 `scripts/fetch_real_hotels.py` 从高德开放平台抓取，链接为美团搜索深链（合法合规，不爬美团）；餐厅、门票、攻略仅建表与预留，未做业务闭环。
 - 本期为单机 Demo，未实现多租户、审计报表与压测。
 
 ## 十一、安全说明
