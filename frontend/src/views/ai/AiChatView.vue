@@ -21,22 +21,61 @@
       <div class="chat-header">
         <div>
           <h3 class="page-title">AI 伴游</h3>
-          <p class="page-subtitle">基于景区知识回答路线、门票与玩法问题</p>
+          <p class="page-subtitle">基于景区知识回答路线、门票与玩法问题，可一键推荐性价比酒店</p>
         </div>
         <el-button @click="newSession">清空当前会话</el-button>
       </div>
 
       <div ref="listRef" class="message-list">
         <div v-for="(item, index) in messages" :key="index" class="message" :class="item.role">
-          <div class="bubble">{{ item.content }}</div>
+          <div class="bubble" v-if="item.content">{{ item.content }}</div>
+          <!-- 酒店推荐卡片 -->
+          <div class="hotel-cards" v-if="item.hotels && item.hotels.length">
+            <div class="cards-title">🏨 为你推荐 {{ item.hotels.length }} 家性价比酒店（点击可跳美团预订）</div>
+            <div v-for="(h, hi) in item.hotels" :key="h.id" class="hotel-mini-card">
+              <div class="hc-rank">{{ hi + 1 }}</div>
+              <div class="hc-info">
+                <div class="hc-name">{{ h.name }}</div>
+                <div class="hc-meta">
+                  <el-rate :model-value="h.rating || 0" disabled size="small" />
+                  <span class="hc-sales">月销 {{ h.sales || 0 }}</span>
+                  <span class="hc-dist" v-if="h.distance != null">距景区 {{ h.distance }}km</span>
+                </div>
+                <div class="hc-tags" v-if="h.tags">
+                  <span v-for="t in h.tags.split(',').slice(0, 3)" :key="t" class="hc-tag">{{ t }}</span>
+                </div>
+              </div>
+              <div class="hc-right">
+                <div class="hc-price">¥{{ h.price }}</div>
+                <el-button size="small" type="warning" @click="goMeituan(h)">去美团</el-button>
+              </div>
+            </div>
+            <el-button text type="primary" class="more-hotels" @click="router.push('/hotels')">查看完整排行 →</el-button>
+          </div>
         </div>
         <div v-if="sending && !streamingText" class="message assistant">
           <div class="bubble typing">正在思考...</div>
         </div>
         <el-empty
           v-if="messages.length === 0 && !sending"
-          description="试试问我：推荐广州长隆一日游路线"
+          description="试试问我：推荐广州长隆一日游路线，或点下方「推荐附近酒店」"
         />
+      </div>
+
+      <!-- 快捷指令栏 -->
+      <div class="quick-bar">
+        <el-button size="small" round @click="quickRecommendHotels('')">
+          🏨 推荐附近酒店
+        </el-button>
+        <el-button size="small" round @click="quickRecommendHotels('广州')">
+          🏨 广州长隆周边
+        </el-button>
+        <el-button size="small" round @click="quickRecommendHotels('三亚')">
+          🏨 三亚海景酒店
+        </el-button>
+        <el-button size="small" round @click="quickRecommendHotels('丽江')">
+          🏨 丽江古城客栈
+        </el-button>
       </div>
 
       <div class="composer">
@@ -45,7 +84,7 @@
           type="textarea"
           :rows="2"
           resize="none"
-          placeholder="例如：推荐广州长隆一日游路线"
+          placeholder="例如：推荐广州长隆一日游路线，或问「广州住哪里性价比高」"
           @keyup.enter.exact="send"
         />
         <el-button type="primary" :loading="sending" @click="send">发送</el-button>
@@ -56,12 +95,17 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { chatStream, listMessages, listSessions, type AiSession } from '@/api/ai'
+import { recommend, type Hotel } from '@/api/hotel'
+
+const router = useRouter()
 
 interface ViewMessage {
   role: 'user' | 'assistant'
   content: string
+  hotels?: Hotel[]
 }
 
 const sessions = ref<AiSession[]>([])
@@ -105,6 +149,52 @@ async function scrollToBottom() {
   }
 }
 
+/** 判断用户消息是否在问酒店/住宿 */
+function isHotelIntent(text: string): boolean {
+  return /酒店|住宿|住哪|订房|客栈|民宿|性价比.*住|住.*性价比/.test(text)
+}
+
+/** 从消息中提取城市 */
+function extractCity(text: string): string {
+  const cities = ['广州', '上海', '北京', '杭州', '成都', '三亚', '西安', '丽江', '厦门', '桂林', '深圳', '重庆', '苏州', '长沙', '武汉', '青岛', '昆明', '大连', '天津', '珠海', '佛山']
+  for (const c of cities) {
+    if (text.includes(c)) return c
+  }
+  return ''
+}
+
+/** 快捷推荐酒店（按钮触发） */
+async function quickRecommendHotels(city: string) {
+  if (sending.value) return
+  const label = city ? `帮我推荐${city}性价比高的酒店` : '帮我推荐附近性价比高的酒店'
+  messages.value.push({ role: 'user', content: label })
+  await scrollToBottom()
+  await fetchAndShowHotels(city, '')
+}
+
+/** 调用酒店推荐接口并在对话中展示卡片 */
+async function fetchAndShowHotels(city: string, keyword: string) {
+  sending.value = true
+  try {
+    const res = await recommend({ city: city || undefined, keyword: keyword || undefined, limit: 6 })
+    const hotels = res.data || []
+    const intro = hotels.length
+      ? `根据性价比排行（评分60%+销量20%+价格优势20%），为你精选 ${hotels.length} 家酒店：`
+      : '暂未找到匹配的酒店，可在「酒店排行」页查看全部。'
+    messages.value.push({ role: 'assistant', content: intro, hotels })
+    await scrollToBottom()
+  } catch {
+    messages.value.push({ role: 'assistant', content: '酒店推荐服务暂时不可用，请稍后重试。' })
+  } finally {
+    sending.value = false
+  }
+}
+
+function goMeituan(hotel: Hotel) {
+  const url = hotel.meituanUrl || 'https://hotel.meituan.com/'
+  window.open(url, '_blank')
+}
+
 async function send() {
   const text = input.value.trim()
   if (!text || sending.value) {
@@ -113,6 +203,21 @@ async function send() {
   input.value = ''
   streamingText.value = ''
   messages.value.push({ role: 'user', content: text })
+  await scrollToBottom()
+
+  // 如果用户在问酒店/住宿，先展示酒店卡片，再走 AI 对话补充建议
+  if (isHotelIntent(text)) {
+    const city = extractCity(text)
+    await fetchAndShowHotels(city, '')
+    // 追加一条 AI 提示，引导用户
+    messages.value.push({
+      role: 'assistant',
+      content: '以上是按性价比排序的酒店，点击「去美团」可直接预订。需要我结合景区路线再详细推荐吗？'
+    })
+    await scrollToBottom()
+    return
+  }
+
   const assistant: ViewMessage = { role: 'assistant', content: '' }
   messages.value.push(assistant)
   sending.value = true
@@ -237,14 +342,15 @@ onMounted(async () => {
 .message {
   display: flex;
   margin-bottom: 12px;
+  flex-direction: column;
 }
 
 .message.user {
-  justify-content: flex-end;
+  align-items: flex-end;
 }
 
 .message.assistant {
-  justify-content: flex-start;
+  align-items: flex-start;
 }
 
 .bubble {
@@ -269,6 +375,107 @@ onMounted(async () => {
 
 .typing {
   color: var(--wenlv-muted);
+}
+
+/* 酒店卡片 */
+.hotel-cards {
+  max-width: 88%;
+  background: #f5f7fa;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cards-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wenlv-text);
+}
+
+.hotel-mini-card {
+  background: #fff;
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid #eee;
+}
+
+.hc-rank {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--wenlv-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hc-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.hc-name {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.hc-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--wenlv-muted);
+}
+
+.hc-tags {
+  margin-top: 4px;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.hc-tag {
+  font-size: 11px;
+  color: #666;
+  background: #f0f0f0;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.hc-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hc-price {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ff4d4f;
+}
+
+.more-hotels {
+  align-self: flex-end;
+  font-size: 12px;
+}
+
+.quick-bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0 4px;
+  flex-wrap: wrap;
 }
 
 .composer {
