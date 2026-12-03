@@ -39,6 +39,10 @@
               <el-icon><Food /></el-icon> 周边外卖
             </el-button>
           </div>
+          <div class="booking-tip">
+            预订在美团完成（本 Demo 仅跳转搜索页，不代下单）；如未自动打开，请允许弹窗或
+            <a :href="meituanUrl" target="_blank" rel="noopener">点此手动打开</a>。
+          </div>
         </div>
       </div>
 
@@ -46,7 +50,7 @@
       <div class="section">
         <h3>📅 价格日历（未来30天，周末上浮）</h3>
         <div class="price-calendar">
-          <div v-for="day in priceCalendar" :key="day.id" class="cal-day" :class="{ weekend: day.isWeekend, low: day.stock < 5 }">
+          <div v-for="day in priceCalendar" :key="day.priceDate" class="cal-day" :class="{ weekend: day.isWeekend, low: day.stock < 5 }">
             <div class="cal-date">{{ formatDate(day.priceDate) }}</div>
             <div class="cal-week">{{ formatWeek(day.priceDate) }}</div>
             <div class="cal-price">¥{{ day.price }}</div>
@@ -95,6 +99,7 @@ const reviews = ref<HotelReview[]>([])
 const reviewForm = ref({ userName: '', rating: 5, content: '' })
 
 const coverUrl = computed(() => hotel.value?.coverImageSigned || hotel.value?.coverImage || '')
+const meituanUrl = computed(() => hotel.value?.meituanUrl || 'https://i.meituan.com/awp/h5/hotel/search/search.html')
 
 async function load() {
   const id = Number(route.params.id)
@@ -114,7 +119,15 @@ function formatWeek(d: string) {
   return '周' + days[new Date(d).getDay()]
 }
 
-function goMeituan() { window.open(hotel.value?.meituanUrl || 'https://hotel.meituan.com/', '_blank') }
+function goMeituan() {
+  const url = meituanUrl.value
+  const win = window.open(url, '_blank', 'noopener')
+  if (!win) {
+    ElMessage.warning('弹窗被拦截，请在下方点「点此手动打开」')
+  } else {
+    ElMessage.info('已跳转美团搜索页，请在美团完成预订')
+  }
+}
 function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 
 async function submitReview() {
@@ -148,6 +161,8 @@ onMounted(load)
 .fac-label { font-size: 13px; color: var(--wenlv-muted); }
 .info-desc { font-size: 14px; line-height: 1.6; color: #555; }
 .info-action { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+.booking-tip { font-size: 12px; color: var(--wenlv-muted); margin-top: 4px; }
+.booking-tip a { color: #409eff; }
 .price-box { display: flex; align-items: baseline; gap: 8px; }
 .price { font-size: 28px; font-weight: 700; color: #ff4d4f; }
 .origin { font-size: 14px; color: var(--wenlv-muted); text-decoration: line-through; }

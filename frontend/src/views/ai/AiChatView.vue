@@ -180,7 +180,10 @@ async function quickRecommendHotels(city: string) {
   }
 }
 
-function goMeituan(hotel: Hotel) { window.open(hotel.meituanUrl || 'https://hotel.meituan.com/', '_blank') }
+function goMeituan(hotel: Hotel) {
+  const url = hotel.meituanUrl || `https://i.meituan.com/awp/h5/hotel/search/search.html?q=${encodeURIComponent(hotel.name)}`
+  if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
+}
 function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 
 async function send() {

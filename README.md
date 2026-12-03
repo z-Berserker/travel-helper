@@ -134,8 +134,12 @@ MySQL 容器**首次启动**会自动执行 `sql/` 目录下全部 SQL 文件（
 - `05_update_5a_covers.sql` → 5A 景区封面
 - `06_backfill_province.sql` → 回填省份
 - `07_real_hotels.sql` → **高德POI 真实酒店数据 255 条**
+- `08_meituan_prices.sql` → 52 条酒店真实价格回填
+- `09_fix_hotel_calendar_reviews.sql` → **修复 07 号脚本 TRUNCATE 后价格日历/评论变孤儿数据的问题，为 255 家酒店补齐未来 30 天日历与示例评论**
 
 无需手动导入，容器启动即就绪。
+
+> 已运行的本地库若未执行过 `09_fix_hotel_calendar_reviews.sql`，无需手动导库：后端在打开酒店详情时会按需自动生成日历并落库；也可手动执行该脚本一次性补齐全部酒店。
 
 ### 5. 常用命令
 

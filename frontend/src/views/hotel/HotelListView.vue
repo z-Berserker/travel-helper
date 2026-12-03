@@ -146,7 +146,10 @@ async function loadPage() {
 function reload() { loadRecommend(); pageNum.value = 1; loadPage() }
 function resetFilter() { city.value = ''; keyword.value = ''; priceRange.value = ''; reload() }
 function rankClass(idx: number) { return idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : '' }
-function goMeituan(h: Hotel) { window.open(h.meituanUrl || 'https://hotel.meituan.com/', '_blank') }
+function goMeituan(h: Hotel) {
+  const url = h.meituanUrl || `https://i.meituan.com/awp/h5/hotel/search/search.html?q=${encodeURIComponent(h.name)}`
+  if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
+}
 function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 function goDetail(id: number) { router.push(`/hotels/${id}`) }
 
