@@ -53,12 +53,27 @@
 复制 `scripts/.env.local.example` 为 `scripts/.env.local`，填写：
 
 ```
+# 数据库
 DB_USERNAME=root
 DB_PASSWORD=你的密码
 DB_HOST=localhost
+
+# 高德地图API（免费申请，用于酒店数据抓取）
+# 申请地址: https://lbs.amap.com/ → 控制台 → 应用管理 → 创建Key(Web服务)
+AMAP_KEY=你的高德Web服务Key
+
+# 美团旅行助手Token（用于查询真实酒店价格）
+# 配置文件: ~/.config/meituan-travel/config.json (内容: {"key": "your_token"})
+MEITUAN_TOKEN=你的美团Token
+
+# LLM接口（可选，不配置时AI对话自动降级为中文提示）
+LLM_API_KEY=
+LLM_BASE_URL=
 ```
 
 `.env.local` 已被 `.gitignore` 忽略，不会进入版本库。
+
+> **队友协作说明**：项目已提供 `.env.local.example` 模板，每位开发者复制为 `.env.local` 后填入自己的密钥即可。密钥不提交到 git，安全且互不影响。
 
 ### 2. 初始化数据库
 

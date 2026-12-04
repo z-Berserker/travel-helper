@@ -9,15 +9,35 @@ import pymysql
 import time
 import sys
 import os
+from pathlib import Path
+
+
+def load_env():
+    """从 scripts/.env.local 加载环境变量"""
+    env_path = Path(__file__).parent / ".env.local"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" in line:
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip()
+            if k and k not in os.environ:
+                os.environ[k] = v
+
+
+load_env()
 
 # 美团 CLI 路径
 CLI_PATH = r"C:\Users\zs\AppData\Roaming\codearts\npm-prefix\mttravel.cmd"
-# MySQL 配置
+# MySQL 配置（从环境变量读取）
 DB_CONFIG = {
-    'host': 'localhost',
+    'host': os.environ.get('DB_HOST', 'localhost'),
     'port': 3306,
-    'user': 'root',
-    'password': '123456',
+    'user': os.environ.get('DB_USERNAME', 'root'),
+    'password': os.environ.get('DB_PASSWORD', '123456'),
     'database': 'wenlv_tourism',
     'charset': 'utf8mb4'
 }

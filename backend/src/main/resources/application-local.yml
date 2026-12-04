@@ -19,6 +19,14 @@ storage:
   public-prefix: /uploads
 
 llm:
-  api-key: ""
-  base-url: ""
-  model: "deepseek-v4.1-flash-1017"
+  api-key: ${LLM_API_KEY:}
+  base-url: ${LLM_BASE_URL:}
+  model: ${LLM_MODEL:deepseek-v4.1-flash-1017}
+
+# 高德地图API（用于酒店数据抓取）
+amap:
+  key: ${AMAP_KEY:}
+
+# 美团旅行助手（用于酒店价格查询）
+meituan:
+  token: ${MEITUAN_TOKEN:}

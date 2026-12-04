@@ -327,13 +327,38 @@ def run_scheduled(key: str, output: str, per_city: int, mode: str):
             break
 
 
+def load_env():
+    """从 scripts/.env.local 加载环境变量"""
+    env_path = Path(__file__).parent / ".env.local"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" in line:
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip()
+            if k and k not in __import__("os").environ:
+                __import__("os").environ[k] = v
+
+
 def main():
+    load_env()
+    import os
+
     parser = argparse.ArgumentParser(description="高德POI真实酒店数据抓取")
-    parser.add_argument("--key", required=True, help="高德Web服务API Key")
+    parser.add_argument("--key", default=os.environ.get("AMAP_KEY", ""),
+                        help="高德Web服务API Key（默认从 .env.local 读取 AMAP_KEY）")
     parser.add_argument("--output", default="sql/07_real_hotels.sql", help="输出SQL路径")
     parser.add_argument("--per-city", type=int, default=15, help="每城市最多抓取条数")
     parser.add_argument("--schedule", choices=["daily", "weekly"], help="定时模式：daily=每天, weekly=每周")
     args = parser.parse_args()
+
+    if not args.key:
+        print("错误: 未提供高德API Key")
+        print("请通过 --key 参数指定，或在 scripts/.env.local 中配置 AMAP_KEY")
+        return
 
     if args.schedule:
         run_scheduled(args.key, args.output, args.per_city, args.schedule)
