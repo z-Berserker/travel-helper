@@ -10,6 +10,8 @@
         <el-menu-item index="/attractions">{{ isAdmin ? '景区管理' : '景区浏览' }}</el-menu-item>
         <el-menu-item index="/ai">AI 伴游</el-menu-item>
         <el-menu-item index="/hotels">酒店排行</el-menu-item>
+        <el-menu-item index="/trips">协作行程</el-menu-item>
+        <el-menu-item index="/expenses">消费账单</el-menu-item>
         <el-menu-item v-if="isAdmin" index="/users">用户管理</el-menu-item>
         <el-menu-item index="/profile">个人中心</el-menu-item>
       </el-menu>

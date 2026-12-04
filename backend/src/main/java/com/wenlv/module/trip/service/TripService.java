@@ -1,0 +1,191 @@
+package com.wenlv.module.trip.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.wenlv.common.BusinessException;
+import com.wenlv.module.trip.entity.*;
+import com.wenlv.module.trip.mapper.*;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class TripService {
+
+    private final TripMapper tripMapper;
+    private final TripMemberMapper memberMapper;
+    private final TripItemMapper itemMapper;
+    private final TripVoteMapper voteMapper;
+    private final TripChatMapper chatMapper;
+
+    public TripService(TripMapper tripMapper, TripMemberMapper memberMapper,
+                       TripItemMapper itemMapper, TripVoteMapper voteMapper,
+                       TripChatMapper chatMapper) {
+        this.tripMapper = tripMapper;
+        this.memberMapper = memberMapper;
+        this.itemMapper = itemMapper;
+        this.voteMapper = voteMapper;
+        this.chatMapper = chatMapper;
+    }
+
+    /** 创建行程 */
+    public Trip createTrip(Trip trip) {
+        if (trip.getTitle() == null || trip.getTitle().isBlank())
+            throw new BusinessException(400, "行程标题不能为空");
+        trip.setShareCode(generateShareCode());
+        trip.setStatus("planning");
+        trip.setMaxMembers(trip.getMaxMembers() != null ? trip.getMaxMembers() : 10);
+        trip.setDeleted(0);
+        tripMapper.insert(trip);
+
+        // 创建者自动加入成员
+        if (trip.getCreatorName() != null) {
+            TripMember member = new TripMember();
+            member.setTripId(trip.getId());
+            member.setUserId(trip.getCreatorId());
+            member.setUserName(trip.getCreatorName());
+            member.setRole("creator");
+            memberMapper.insert(member);
+        }
+        return trip;
+    }
+
+    /** 通过分享码加入行程 */
+    public Trip joinByCode(String shareCode, String userName) {
+        LambdaQueryWrapper<Trip> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Trip::getShareCode, shareCode);
+        Trip trip = tripMapper.selectOne(wrapper);
+        if (trip == null) throw new BusinessException(404, "分享码无效");
+
+        // 检查是否已加入
+        LambdaQueryWrapper<TripMember> mw = new LambdaQueryWrapper<>();
+        mw.eq(TripMember::getTripId, trip.getId()).eq(TripMember::getUserName, userName);
+        if (memberMapper.selectCount(mw) == 0) {
+            TripMember member = new TripMember();
+            member.setTripId(trip.getId());
+            member.setUserName(userName);
+            member.setRole("member");
+            memberMapper.insert(member);
+        }
+        return trip;
+    }
+
+    /** 获取行程详情（含成员、项目、投票） */
+    public Map<String, Object> getTripDetail(Long tripId) {
+        Trip trip = tripMapper.selectById(tripId);
+        if (trip == null) throw new BusinessException(404, "行程不存在");
+
+        LambdaQueryWrapper<TripMember> mw = new LambdaQueryWrapper<>();
+        mw.eq(TripMember::getTripId, tripId).orderByAsc(TripMember::getJoinedTime);
+        List<TripMember> members = memberMapper.selectList(mw);
+
+        LambdaQueryWrapper<TripItem> iw = new LambdaQueryWrapper<>();
+        iw.eq(TripItem::getTripId, tripId).orderByAsc(TripItem::getDay).orderByAsc(TripItem::getOrderSeq);
+        List<TripItem> items = itemMapper.selectList(iw);
+
+        LambdaQueryWrapper<TripVote> vw = new LambdaQueryWrapper<>();
+        vw.eq(TripVote::getTripId, tripId);
+        List<TripVote> votes = voteMapper.selectList(vw);
+
+        // 统计每个item的投票
+        Map<Long, Map<String, Object>> voteStats = new HashMap<>();
+        for (TripItem item : items) {
+            Map<String, Object> stat = new HashMap<>();
+            stat.put("up", votes.stream().filter(v -> v.getItemId().equals(item.getId()) && "up".equals(v.getVoteType())).count());
+            stat.put("down", votes.stream().filter(v -> v.getItemId().equals(item.getId()) && "down".equals(v.getVoteType())).count());
+            stat.put("voters", votes.stream().filter(v -> v.getItemId().equals(item.getId())).map(TripVote::getUserName).collect(Collectors.toList()));
+            voteStats.put(item.getId(), stat);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("trip", trip);
+        result.put("members", members);
+        result.put("items", items);
+        result.put("voteStats", voteStats);
+        return result;
+    }
+
+    /** 添加候选景点 */
+    public TripItem addItem(TripItem item) {
+        if (item.getTripId() == null) throw new BusinessException(400, "行程ID不能为空");
+        if (item.getName() == null) throw new BusinessException(400, "景点名称不能为空");
+        item.setDay(item.getDay() != null ? item.getDay() : 1);
+        item.setOrderSeq(item.getOrderSeq() != null ? item.getOrderSeq() : 0);
+        item.setCategory(item.getCategory() != null ? item.getCategory() : "attraction");
+        itemMapper.insert(item);
+        return item;
+    }
+
+    /** 投票 */
+    public TripVote vote(TripVote vote) {
+        LambdaQueryWrapper<TripVote> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(TripVote::getItemId, vote.getItemId()).eq(TripVote::getUserName, vote.getUserName());
+        TripVote existing = voteMapper.selectOne(wrapper);
+        if (existing != null) {
+            existing.setVoteType(vote.getVoteType());
+            existing.setComment(vote.getComment());
+            voteMapper.updateById(existing);
+            return existing;
+        }
+        vote.setVoteType(vote.getVoteType() != null ? vote.getVoteType() : "up");
+        voteMapper.insert(vote);
+        return vote;
+    }
+
+    /** 发送聊天消息 */
+    public TripChat sendChat(Long tripId, String userName, String message) {
+        TripChat chat = new TripChat();
+        chat.setTripId(tripId);
+        chat.setUserName(userName);
+        chat.setMessage(message);
+        chatMapper.insert(chat);
+        return chat;
+    }
+
+    /** 获取聊天记录 */
+    public List<TripChat> getChatHistory(Long tripId) {
+        LambdaQueryWrapper<TripChat> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(TripChat::getTripId, tripId).orderByAsc(TripChat::getCreateTime);
+        return chatMapper.selectList(wrapper);
+    }
+
+    /** 求交集推荐：找出所有成员都投了up的景点 */
+    public List<TripItem> getConsensusItems(Long tripId) {
+        LambdaQueryWrapper<TripMember> mw = new LambdaQueryWrapper<>();
+        mw.eq(TripMember::getTripId, tripId);
+        int memberCount = memberMapper.selectCount(mw);
+
+        LambdaQueryWrapper<TripItem> iw = new LambdaQueryWrapper<>();
+        iw.eq(TripItem::getTripId, tripId);
+        List<TripItem> items = itemMapper.selectList(iw);
+
+        LambdaQueryWrapper<TripVote> vw = new LambdaQueryWrapper<>();
+        vw.eq(TripVote::getTripId, tripId).eq(TripVote::getVoteType, "up");
+        List<TripVote> upVotes = voteMapper.selectList(vw);
+
+        // 每个item的up票数 == 成员数 → 共识
+        Map<Long, Long> upCount = upVotes.stream().collect(Collectors.groupingBy(TripVote::getItemId, Collectors.counting()));
+
+        return items.stream()
+                .filter(item -> upCount.getOrDefault(item.getId(), 0L) >= memberCount)
+                .sorted(Comparator.comparing(TripItem::getDay).thenComparing(TripItem::getOrderSeq))
+                .collect(Collectors.toList());
+    }
+
+    /** 列出用户参与的行程 */
+    public List<Trip> myTrips(String userName) {
+        LambdaQueryWrapper<TripMember> mw = new LambdaQueryWrapper<>();
+        mw.eq(TripMember::getUserName, userName);
+        List<TripMember> memberships = memberMapper.selectList(mw);
+        if (memberships.isEmpty()) return Collections.emptyList();
+
+        List<Long> tripIds = memberships.stream().map(TripMember::getTripId).distinct().collect(Collectors.toList());
+        LambdaQueryWrapper<Trip> tw = new LambdaQueryWrapper<>();
+        tw.in(Trip::getId, tripIds).orderByDesc(Trip::getCreateTime);
+        return tripMapper.selectList(tw);
+    }
+
+    private String generateShareCode() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+    }
+}

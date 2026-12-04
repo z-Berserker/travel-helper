@@ -43,6 +43,9 @@
           {{ attraction.description || '暂无简介' }}
         </el-descriptions-item>
       </el-descriptions>
+
+      <!-- 实时人流量面板 -->
+      <CrowdPanel :attraction-id="Number(route.params.id)" />
     </div>
   </div>
 </template>
@@ -51,6 +54,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAttraction, type Attraction } from '@/api/attraction'
+import CrowdPanel from './CrowdPanel.vue'
 
 const route = useRoute()
 const router = useRouter()

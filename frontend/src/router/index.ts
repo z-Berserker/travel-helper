@@ -57,6 +57,18 @@ const router = createRouter({
           meta: { title: '酒店详情' }
         },
         {
+          path: 'trips',
+          name: 'trips',
+          component: () => import('@/views/trip/TripView.vue'),
+          meta: { title: '协作行程' }
+        },
+        {
+          path: 'expenses',
+          name: 'expenses',
+          component: () => import('@/views/expense/ExpenseView.vue'),
+          meta: { title: '消费账单' }
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/user/UserListView.vue'),

@@ -1,0 +1,184 @@
+<template>
+  <div class="expense-page">
+    <!-- 顶部统计卡片 -->
+    <div class="stats-row" v-if="summary">
+      <el-card class="stat-card"><div class="stat-val">¥{{ summary.total.toFixed(2) }}</div><div class="stat-label">总消费</div></el-card>
+      <el-card class="stat-card"><div class="stat-val">{{ summary.personCount }}</div><div class="stat-label">参与人数</div></el-card>
+      <el-card class="stat-card"><div class="stat-val">¥{{ summary.perPerson.toFixed(2) }}</div><div class="stat-label">人均消费</div></el-card>
+      <el-card class="stat-card"><div class="stat-val">{{ summary.expenseCount }}</div><div class="stat-label">消费笔数</div></el-card>
+    </div>
+
+    <div class="main-row">
+      <!-- 左侧：图表 -->
+      <div class="charts-col" v-if="summary">
+        <el-card>
+          <template #header><span class="card-title">📊 分类占比</span></template>
+          <div ref="pieChartRef" class="chart-box"></div>
+        </el-card>
+        <el-card style="margin-top:12px">
+          <template #header><span class="card-title">💰 各人付款</span></template>
+          <div ref="barChartRef" class="chart-box"></div>
+        </el-card>
+      </div>
+
+      <!-- 右侧：消费列表+添加 -->
+      <div class="list-col">
+        <el-card>
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">📝 消费记录</span>
+              <el-button type="primary" size="small" @click="showAdd = true">+ 记一笔</el-button>
+            </div>
+          </template>
+          <el-table :data="expenseList" stripe>
+            <el-table-column prop="payDate" label="日期" width="100" />
+            <el-table-column prop="title" label="项目" />
+            <el-table-column label="分类" width="80">
+              <template #default="{ row }"><el-tag size="small">{{ categoryLabel(row.category) }}</el-tag></template>
+            </el-table-column>
+            <el-table-column label="金额" width="100"><template #default="{ row }">¥{{ row.amount.toFixed(2) }}</template></el-table-column>
+            <el-table-column prop="payer" label="付款人" width="80" />
+            <el-table-column label="操作" width="80">
+              <template #default="{ row }"><el-button type="danger" size="small" text @click="doDelete(row.id)">删除</el-button></template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+
+        <!-- AA结算 -->
+        <el-card style="margin-top:12px" v-if="settlements.length">
+          <template #header><span class="card-title">🧾 AA结算建议</span></template>
+          <div v-for="(s, i) in settlements" :key="i" class="settle-row">
+            <span class="settle-from">{{ s.from }}</span>
+            <span class="settle-arrow">→</span>
+            <span class="settle-to">{{ s.to }}</span>
+            <span class="settle-amount">¥{{ s.amount.toFixed(2) }}</span>
+          </div>
+        </el-card>
+      </div>
+    </div>
+
+    <!-- 添加消费对话框 -->
+    <el-dialog v-model="showAdd" title="记一笔消费" width="500px">
+      <el-form label-width="80px">
+        <el-form-item label="项目"><el-input v-model="addForm.title" /></el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="addForm.category">
+            <el-option label="门票" value="ticket" /><el-option label="住宿" value="hotel" />
+            <el-option label="餐饮" value="food" /><el-option label="交通" value="transport" />
+            <el-option label="购物" value="shopping" /><el-option label="其他" value="other" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="金额"><el-input-number v-model="addForm.amount" :min="0" :precision="2" /></el-form-item>
+        <el-form-item label="日期"><el-date-picker v-model="addForm.payDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
+        <el-form-item label="付款人"><el-input v-model="addForm.payer" /></el-form-item>
+        <el-form-item label="参与人"><el-input v-model="addForm.participants" placeholder="逗号分隔，如:张三,李四,王五" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="addForm.note" type="textarea" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showAdd = false">取消</el-button>
+        <el-button type="primary" @click="doAdd">记录</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, nextTick, watch } from 'vue'
+import * as echarts from 'echarts'
+import { ElMessage } from 'element-plus'
+import { addExpense, listExpenses, getSummary, getSettlements, deleteExpense, type Expense, type ExpenseSummary, type Settlement } from '@/api/expense'
+
+const props = defineProps<{ tripId?: number }>()
+
+const summary = ref<ExpenseSummary | null>(null)
+const expenseList = ref<Expense[]>([])
+const settlements = ref<Settlement[]>([])
+const showAdd = ref(false)
+const tripId = ref(props.tripId || 1)
+
+const addForm = ref({ title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: '', participants: '', note: '' })
+
+const pieChartRef = ref<HTMLElement>()
+const barChartRef = ref<HTMLElement>()
+let pieChart: echarts.ECharts | null = null
+let barChart: echarts.ECharts | null = null
+
+const categoryLabels: Record<string, string> = { ticket: '门票', hotel: '住宿', food: '餐饮', transport: '交通', shopping: '购物', other: '其他' }
+const categoryColors: Record<string, string> = { ticket: '#409eff', hotel: '#67c23a', food: '#e6a23c', transport: '#f56c6c', shopping: '#909399', other: '#c0c4cc' }
+
+function categoryLabel(cat: string) { return categoryLabels[cat] || cat }
+
+function renderPie() {
+  if (!pieChartRef.value || !summary.value) return
+  if (!pieChart) pieChart = echarts.init(pieChartRef.value)
+  const data = Object.entries(summary.value.byCategory).map(([k, v]) => ({ name: categoryLabels[k] || k, value: v, itemStyle: { color: categoryColors[k] } }))
+  pieChart.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' },
+    series: [{ type: 'pie', radius: ['40%', '70%'], data, label: { formatter: '{b}\n{d}%' } }]
+  })
+}
+
+function renderBar() {
+  if (!barChartRef.value || !summary.value) return
+  if (!barChart) barChart = echarts.init(barChartRef.value)
+  const entries = Object.entries(summary.value.byPayer)
+  barChart.setOption({
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: entries.map(e => e[0]) },
+    yAxis: { type: 'value', name: '元' },
+    series: [{ type: 'bar', data: entries.map(e => e[1]), itemStyle: { color: '#409eff' }, barWidth: '50%' }],
+    grid: { left: 50, right: 20, top: 30, bottom: 30 }
+  })
+}
+
+async function loadData() {
+  const [listRes, sumRes, setRes] = await Promise.all([
+    listExpenses({ tripId: tripId.value }),
+    getSummary(tripId.value),
+    getSettlements(tripId.value)
+  ])
+  expenseList.value = listRes.data || []
+  summary.value = sumRes.data
+  settlements.value = setRes.data || []
+  await nextTick()
+  renderPie()
+  renderBar()
+}
+
+async function doAdd() {
+  if (!addForm.value.title || addForm.value.amount <= 0) { ElMessage.warning('请填写项目和金额'); return }
+  await addExpense({ ...addForm.value, tripId: tripId.value })
+  ElMessage.success('已记录')
+  showAdd.value = false
+  addForm.value = { title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: addForm.value.payer, participants: '', note: '' }
+  await loadData()
+}
+
+async function doDelete(id: number) {
+  await deleteExpense(id)
+  ElMessage.success('已删除')
+  await loadData()
+}
+
+onMounted(() => loadData())
+watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripId; loadData() } })
+</script>
+
+<style scoped>
+.expense-page { padding: 0; }
+.stats-row { display: flex; gap: 12px; margin-bottom: 12px; }
+.stat-card { flex: 1; text-align: center; }
+.stat-val { font-size: 24px; font-weight: bold; color: #409eff; }
+.stat-label { font-size: 13px; color: #999; margin-top: 4px; }
+.main-row { display: flex; gap: 12px; }
+.charts-col { width: 400px; flex-shrink: 0; }
+.list-col { flex: 1; }
+.card-title { font-weight: bold; }
+.card-header { display: flex; justify-content: space-between; align-items: center; }
+.chart-box { height: 250px; }
+.settle-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f5f5f5; }
+.settle-from { font-weight: 500; color: #f56c6c; }
+.settle-arrow { color: #999; }
+.settle-to { font-weight: 500; color: #67c23a; }
+.settle-amount { margin-left: auto; font-weight: bold; color: #409eff; }
+</style>
