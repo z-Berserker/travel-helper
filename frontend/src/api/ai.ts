@@ -36,6 +36,10 @@ export function listMessages(sessionId: number) {
   return request.get<unknown, ApiResult<AiMessage[]>>(`/ai/sessions/${sessionId}/messages`)
 }
 
+export function deleteSession(id: number) {
+  return request.delete<unknown, ApiResult<void>>(`/ai/sessions/${id}`)
+}
+
 export interface StreamCallbacks {
   onChunk: (chunk: string) => void
   onDone?: () => void

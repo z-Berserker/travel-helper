@@ -10,8 +10,18 @@
           :class="{ active: item.id === sessionId }"
           @click="selectSession(item.id)"
         >
-          <div class="session-title">{{ item.title }}</div>
-          <div class="session-meta">{{ item.messageCount }} 条消息</div>
+          <div class="session-info">
+            <div class="session-title">{{ item.title }}</div>
+            <div class="session-meta">{{ item.messageCount }} 条消息</div>
+          </div>
+          <el-button
+            type="text"
+            class="delete-btn"
+            title="删除会话"
+            @click.stop="removeSession(item.id)"
+          >
+            删除
+          </el-button>
         </div>
         <el-empty v-if="sessions.length === 0" description="暂无会话" :image-size="60" />
       </div>
@@ -90,7 +100,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { chatStream, listMessages, listSessions, type AiSession } from '@/api/ai'
+import { chatStream, deleteSession, listMessages, listSessions, type AiSession } from '@/api/ai'
 import { recommend, type Hotel } from '@/api/hotel'
 
 const router = useRouter()
@@ -153,6 +163,21 @@ async function newSession() {
   input.value = ''
   streamingText.value = ''
   await refreshSessions()
+}
+
+async function removeSession(id: number) {
+  try {
+    await deleteSession(id)
+    await refreshSessions()
+    if (sessionId.value === id) {
+      sessionId.value = null
+      messages.value = []
+      input.value = ''
+      streamingText.value = ''
+    }
+  } catch (error) {
+    ElMessage.error('删除失败，请稍后重试')
+  }
 }
 
 async function scrollToBottom() {
@@ -242,9 +267,12 @@ onMounted(async () => {
 .session-panel { background: #fff; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; min-height: 0; }
 .new-btn { width: 100%; margin-bottom: 12px; }
 .session-list { overflow-y: auto; flex: 1; }
-.session-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 4px; }
+.session-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .session-item:hover { background: #f5f7fa; }
 .session-item.active { background: #eef3ff; }
+.session-info { flex: 1; min-width: 0; }
+.delete-btn { flex-shrink: 0; font-size: 12px; color: var(--el-color-danger); opacity: 0; transition: opacity 0.15s; }
+.session-item:hover .delete-btn { opacity: 1; }
 .session-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session-meta { margin-top: 4px; font-size: 12px; color: var(--wenlv-muted); }
 .chat-panel { background: #fff; border-radius: 8px; display: flex; flex-direction: column; min-height: 0; padding: 20px 24px; }

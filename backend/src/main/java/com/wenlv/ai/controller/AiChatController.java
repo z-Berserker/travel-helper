@@ -12,6 +12,7 @@ import jakarta.annotation.PreDestroy;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -92,6 +93,13 @@ public class AiChatController {
     public Result<List<AiMessage>> messages(@AuthenticationPrincipal User user,
                                             @PathVariable Long id) {
         return Result.ok(aiChatService.messages(user.getId(), id));
+    }
+
+    @DeleteMapping("/sessions/{id}")
+    public Result<Void> deleteSession(@AuthenticationPrincipal User user,
+                                      @PathVariable Long id) {
+        aiChatService.deleteSession(user.getId(), id);
+        return Result.ok();
     }
 
     @PreDestroy
