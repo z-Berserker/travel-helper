@@ -32,6 +32,10 @@ public class TripService {
     public Trip createTrip(Trip trip) {
         if (trip.getTitle() == null || trip.getTitle().isBlank())
             throw new BusinessException(400, "行程标题不能为空");
+        // creator_id是NOT NULL，如果前端没传或传0，默认设为1(admin)
+        if (trip.getCreatorId() == null || trip.getCreatorId() == 0) {
+            trip.setCreatorId(1L);
+        }
         trip.setShareCode(generateShareCode());
         trip.setStatus("planning");
         trip.setMaxMembers(trip.getMaxMembers() != null ? trip.getMaxMembers() : 10);
