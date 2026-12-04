@@ -43,8 +43,10 @@
         <!-- 添加候选景点 -->
         <div class="add-item-section">
           <el-input v-model="newItemName" placeholder="景点名称" style="width:200px" />
-          <el-input-number v-model="newItemDay" :min="1" :max="10" placeholder="第几天" style="width:100px;margin:0 8px" />
-          <el-input-number v-model="newItemCost" :min="0" placeholder="预估费用" style="width:120px" />
+          <span class="input-label">第几天</span>
+          <el-input-number v-model="newItemDay" :min="1" :max="10" style="width:90px" />
+          <span class="input-label">预估费用(元)</span>
+          <el-input-number v-model="newItemCost" :min="0" style="width:110px" />
           <el-button type="primary" @click="doAddItem">添加候选</el-button>
         </div>
 
@@ -233,6 +235,7 @@ onMounted(() => loadMyTrips())
 .members-section { margin: 12px 0; }
 .section-label { font-weight: 500; margin-right: 8px; }
 .add-item-section { display: flex; align-items: center; gap: 4px; margin: 12px 0; }
+.input-label { font-size: 13px; color: #606266; margin: 0 4px; white-space: nowrap; }
 .items-section { margin: 16px 0; }
 .item-row { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #f0f0f0; }
 .item-day { background: #409eff; color: white; padding: 2px 6px; border-radius: 4px; font-size: 12px; margin-right: 8px; }
