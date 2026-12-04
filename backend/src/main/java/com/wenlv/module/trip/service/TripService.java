@@ -153,7 +153,7 @@ public class TripService {
     public List<TripItem> getConsensusItems(Long tripId) {
         LambdaQueryWrapper<TripMember> mw = new LambdaQueryWrapper<>();
         mw.eq(TripMember::getTripId, tripId);
-        int memberCount = memberMapper.selectCount(mw);
+        long memberCount = memberMapper.selectCount(mw);
 
         LambdaQueryWrapper<TripItem> iw = new LambdaQueryWrapper<>();
         iw.eq(TripItem::getTripId, tripId);
