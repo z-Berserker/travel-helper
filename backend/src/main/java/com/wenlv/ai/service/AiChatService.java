@@ -130,6 +130,19 @@ public class AiChatService {
                 .orderByAsc(AiMessage::getId));
     }
 
+    public void deleteSession(Long userId, Long sessionId) {
+        AiSession session = sessionMapper.selectById(sessionId);
+        if (session == null) {
+            throw new BusinessException(404, "会话不存在");
+        }
+        if (!session.getUserId().equals(userId)) {
+            throw new BusinessException(403, "无权删除该会话");
+        }
+        messageMapper.delete(new LambdaQueryWrapper<AiMessage>()
+                .eq(AiMessage::getSessionId, sessionId));
+        sessionMapper.deleteById(sessionId);
+    }
+
     private void checkText(String text) {
         if (!contentAuditService.isSafe(text)) {
             throw new BusinessException(400, "内容包含敏感词，请调整后再发送");
