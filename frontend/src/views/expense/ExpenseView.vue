@@ -70,6 +70,11 @@
         </el-form-item>
         <el-form-item label="金额"><el-input-number v-model="addForm.amount" :min="0" :precision="2" /></el-form-item>
         <el-form-item label="日期"><el-date-picker v-model="addForm.payDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
+        <el-form-item label="城市">
+          <el-select v-model="addForm.city" filterable placeholder="选择城市" style="width:100%">
+            <el-option v-for="c in cityOptions" :key="c" :label="c" :value="c" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="付款人"><el-input v-model="addForm.payer" /></el-form-item>
         <el-form-item label="参与人"><el-input v-model="addForm.participants" placeholder="逗号分隔，如:张三,李四,王五" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="addForm.note" type="textarea" /></el-form-item>
@@ -96,7 +101,10 @@ const settlements = ref<Settlement[]>([])
 const showAdd = ref(false)
 const tripId = ref(props.tripId || 1)
 
-const addForm = ref({ title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: '', participants: '', note: '' })
+const addForm = ref({ title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: '', participants: '', note: '', city: '' })
+
+// 城市下拉选项
+const cityOptions = ['北京', '上海', '广州', '深圳', '杭州', '南京', '苏州', '成都', '重庆', '西安', '昆明', '厦门', '青岛', '三亚', '丽江', '大理', '桂林']
 
 const pieChartRef = ref<HTMLElement>()
 const barChartRef = ref<HTMLElement>()
@@ -150,7 +158,7 @@ async function doAdd() {
   await addExpense({ ...addForm.value, tripId: tripId.value })
   ElMessage.success('已记录')
   showAdd.value = false
-  addForm.value = { title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: addForm.value.payer, participants: '', note: '' }
+  addForm.value = { title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: addForm.value.payer, participants: '', note: '', city: '' }
   await loadData()
 }
 

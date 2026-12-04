@@ -103,7 +103,11 @@
     <el-dialog v-model="showCreate" title="创建新行程" width="500px">
       <el-form label-width="80px">
         <el-form-item label="标题"><el-input v-model="createForm.title" /></el-form-item>
-        <el-form-item label="城市"><el-input v-model="createForm.city" /></el-form-item>
+        <el-form-item label="城市">
+          <el-select v-model="createForm.city" filterable placeholder="选择或搜索城市" style="width:100%">
+            <el-option v-for="c in cityOptions" :key="c" :label="c" :value="c" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="描述"><el-input v-model="createForm.description" type="textarea" /></el-form-item>
       </el-form>
       <template #footer>
@@ -120,6 +124,9 @@ import { ElMessage } from 'element-plus'
 import { createTrip, getTripDetail, myTrips, joinTrip, addItem, vote, sendChat, getChatHistory, getConsensus, type Trip, type TripItem, type TripChat } from '@/api/trip'
 
 const userName = ref(localStorage.getItem('wenlv_user') ? JSON.parse(localStorage.getItem('wenlv_user')!).nickname || '匿名用户' : '匿名用户')
+
+// 城市下拉选项（17个旅游城市，支持搜索过滤）
+const cityOptions = ['北京', '上海', '广州', '深圳', '杭州', '南京', '苏州', '成都', '重庆', '西安', '昆明', '厦门', '青岛', '三亚', '丽江', '大理', '桂林']
 
 const myTripList = ref<Trip[]>([])
 const currentTrip = ref<Trip | null>(null)
