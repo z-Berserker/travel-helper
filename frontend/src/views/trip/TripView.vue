@@ -192,8 +192,12 @@ function hasVoted(itemId: number, type: string): boolean {
 
 async function doVote(itemId: number, voteType: string) {
   if (!currentTrip.value) return
-  await vote(currentTrip.value.id, { itemId, userName: userName.value, voteType })
-  await loadTrip(currentTrip.value.id)
+  try {
+    await vote(currentTrip.value.id, { itemId, userName: userName.value, voteType })
+    await loadTrip(currentTrip.value.id)
+  } catch (e) {
+    ElMessage.error('投票失败')
+  }
 }
 
 async function doSendChat() {
@@ -206,8 +210,17 @@ async function doSendChat() {
 
 async function loadConsensus() {
   if (!currentTrip.value) return
-  const res = await getConsensus(currentTrip.value.id)
-  consensusList.value = res.data || []
+  try {
+    const res = await getConsensus(currentTrip.value.id)
+    consensusList.value = res.data || []
+    if (consensusList.value.length === 0) {
+      ElMessage.info('暂无共识景点，请先对所有候选景点投票赞成')
+    } else {
+      ElMessage.success(`找到 ${consensusList.value.length} 个共识景点！`)
+    }
+  } catch (e) {
+    ElMessage.error('获取共识推荐失败')
+  }
 }
 
 function copyShareLink() {
