@@ -66,6 +66,12 @@
       </div>
       <div class="config-right">
         <BaiduMap :markers="configMarkers" :photo-markers="photoMarkers" :show-polyline="true" :zoom="5" @photo-click="handlePhotoClick" />
+        <CulturePopup
+          v-model:visible="cultureVisible"
+          :photo="culturePhoto"
+          :attraction="cultureAttraction"
+          @add-to-dest="addPhotoToDest"
+        />
       </div>
     </template>
 
@@ -137,7 +143,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTrip, myTrips, deleteTrip, type Trip } from '@/api/trip'
 import { chatStream } from '@/api/ai'
 import BaiduMap, { type MapMarker, type PhotoMarker } from '@/components/trip/BaiduMap.vue'
-import { pageAttractions } from '@/api/attraction'
+import CulturePopup from '@/components/trip/CulturePopup.vue'
+import { pageAttractions, type Attraction } from '@/api/attraction'
 
 const userName = ref(localStorage.getItem('wenlv_user') ? JSON.parse(localStorage.getItem('wenlv_user')!).nickname || '匿名用户' : '匿名用户')
 const statusLabels: Record<string, string> = { planning: '规划中', ongoing: '进行中', finished: '已结束', cancelled: '已取消' }
@@ -297,12 +304,17 @@ onMounted(() => {
   loadAttractions()
 })
 
-// ---- 景点图片标记（地图上知名景点照片，点击添加到目的地） ----
+// ---- 景点图片标记（地图上知名景点照片，点击展示文化背景） ----
 const photoMarkers = ref<PhotoMarker[]>([])
+/** 景点名称 → 完整景点数据映射，供文化背景弹窗使用 */
+const attractionMap = ref<Record<string, Attraction>>({})
 async function loadAttractions() {
   try {
     const res = await pageAttractions({ page: 1, size: 30 })
     const records = res.data?.records || []
+    const map: Record<string, Attraction> = {}
+    records.forEach((a) => { if (a.name) map[a.name] = a })
+    attractionMap.value = map
     photoMarkers.value = records
       .filter((a) => a.latitude && a.longitude && (a.coverImageSigned || a.coverImage))
       .map((a) => ({
@@ -315,7 +327,18 @@ async function loadAttractions() {
   } catch { /* 景点加载失败不影响主流程 */ }
 }
 
+// ---- 景点文化背景弹窗 ----
+const cultureVisible = ref(false)
+const culturePhoto = ref<PhotoMarker | null>(null)
+const cultureAttraction = ref<Attraction | null>(null)
+
 function handlePhotoClick(p: PhotoMarker) {
+  culturePhoto.value = p
+  cultureAttraction.value = attractionMap.value[p.name] || null
+  cultureVisible.value = true
+}
+
+function addPhotoToDest(p: PhotoMarker) {
   const place = p.city || p.name
   if (toPlaces.value.includes(place)) {
     ElMessage.info(`${place} 已在目的地列表中`)
@@ -323,6 +346,7 @@ function handlePhotoClick(p: PhotoMarker) {
   }
   toPlaces.value.push(place)
   ElMessage.success(`已添加 ${place} 到目的地`)
+  cultureVisible.value = false
 }
 </script>
 
@@ -332,7 +356,7 @@ function handlePhotoClick(p: PhotoMarker) {
 
 /* ---- 配置态 ---- */
 .config-left { width: 50%; background: linear-gradient(180deg, #f5f8fc, #eef2f8); padding: 30px; overflow-y: auto; }
-.config-right { width: 50%; }
+.config-right { width: 50%; position: relative; }
 .ai-title { font-size: 24px; font-weight: 700; color: #1f2329; margin: 0 0 24px; }
 .config-card { background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
 .form-row { margin-bottom: 16px; }
