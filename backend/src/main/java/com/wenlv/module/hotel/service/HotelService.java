@@ -264,29 +264,29 @@ public class HotelService {
     }
 
     /**
-     * 生成美团酒店搜索深链。
-     * PC 站 hotel.meituan.com 对外部跳转返回 403，改用移动端 H5 搜索页（实测可访问），
-     * 以酒店名作为关键词，让用户在美团 App / H5 内自行完成预订（不爬取、不代下单）。
+     * 生成携程酒店搜索深链（兜底）。
+     * 实测：携程详情页 https://hotels.ctrip.com/hotels/{hotelId}.html 可直达具体酒店（需真实 hotelId）；
+     * 无 hotelId 时回退 H5 搜索页 m.ctrip.com/.../hotelsearch/search，由用户自行搜索。
+     * keyword 参数实测不会预填到搜索框，故只作为导流，不在网页内下单。
      */
     private String buildMeituanUrl(Hotel hotel) {
-        String base = "https://i.meituan.com/awp/h5/hotel/search/search.html";
-        if (StringUtils.hasText(hotel.getName())) {
-            return base + "?q=" + URLEncoder.encode(hotel.getName(), StandardCharsets.UTF_8);
-        }
-        if (StringUtils.hasText(hotel.getCity())) {
-            return base + "?q=" + URLEncoder.encode(hotel.getCity() + "酒店", StandardCharsets.UTF_8);
-        }
-        return base;
+        String base = "https://m.ctrip.com/webapp/hotels/hotelsearch/search";
+        String keyword = StringUtils.hasText(hotel.getName())
+                ? hotel.getName()
+                : (StringUtils.hasText(hotel.getCity()) ? hotel.getCity() + "酒店" : "");
+        return base + "?keyword=" + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&redirectSearch=1";
     }
 
-    /** 填充签名封面 + 美团深链 */
+    /** 填充签名封面 + 携程预订链接（详情页优先，其余回退搜索页） */
     private void enrichHotel(Hotel hotel) {
         if (StringUtils.hasText(hotel.getCoverImage()) && hotel.getCoverImage().startsWith("/")) {
             hotel.setCoverImageSigned(fileStorageService.signedUrl(hotel.getCoverImage()));
         }
-        // 统一升级旧链接：PC 站 403、缺失城市拼音或 keyword 参数不生效的都换成 H5 深链
+        // 已核对过 hotelId 的详情页直接保留；历史美团链接/空链接升级为携程搜索页兜底
         String current = hotel.getMeituanUrl();
-        if (!StringUtils.hasText(current) || !current.startsWith("https://i.meituan.com/")) {
+        boolean isCtrip = StringUtils.hasText(current)
+                && (current.startsWith("https://m.ctrip.com/") || current.startsWith("https://hotels.ctrip.com/"));
+        if (!isCtrip) {
             hotel.setMeituanUrl(buildMeituanUrl(hotel));
         }
     }

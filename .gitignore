@@ -35,3 +35,6 @@ Thumbs.db
 
 # 本地配置（含密钥，不提交）
 backend/src/main/resources/application-local.yml
+
+# 本机 AI 助手工作目录（个人笔记，不共享）
+.workbuddy/
