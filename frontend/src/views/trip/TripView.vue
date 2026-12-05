@@ -6,9 +6,12 @@
         <template #header><span class="card-title">🗺️ 我的行程</span></template>
         <el-button type="primary" @click="showCreate = true" style="width:100%;margin-bottom:12px">+ 创建新行程</el-button>
         <div v-for="t in myTripList" :key="t.id" class="trip-item" :class="{active: currentTrip?.id === t.id}" @click="loadTrip(t.id)">
-          <div class="trip-name">{{ t.title }}</div>
-          <div class="trip-meta">{{ t.city || '未定' }} · {{ t.status }}</div>
-          <div class="share-code">分享码: {{ t.shareCode }}</div>
+          <div class="trip-info">
+            <div class="trip-name">{{ t.title }}</div>
+            <div class="trip-meta">{{ t.city || '未定' }} · {{ statusLabel(t.status) }}</div>
+            <div class="share-code">分享码: {{ t.shareCode }}</div>
+          </div>
+          <el-button type="danger" size="small" text class="trip-delete" @click.stop="doDeleteTrip(t.id)">删除</el-button>
         </div>
         <el-empty v-if="!myTripList.length" description="暂无行程" />
       </el-card>
@@ -17,7 +20,10 @@
       <el-card style="margin-top:12px">
         <template #header><span class="card-title">🔗 加入行程</span></template>
         <el-input v-model="joinCode" placeholder="输入分享码" />
-        <el-button @click="doJoin" style="width:100%;margin-top:8px">加入</el-button>
+        <div class="join-actions">
+          <el-button @click="doJoin" style="flex:1">加入</el-button>
+          <el-button @click="joinCode = ''">重置</el-button>
+        </div>
       </el-card>
     </div>
 
@@ -27,7 +33,7 @@
         <template #header>
           <div class="trip-header">
             <span class="card-title">{{ currentTrip.title }}</span>
-            <el-tag>{{ currentTrip.status }}</el-tag>
+            <el-tag>{{ statusLabel(currentTrip.status) }}</el-tag>
             <el-button type="primary" size="small" @click="copyShareLink">复制分享链接</el-button>
           </div>
         </template>
@@ -52,7 +58,10 @@
 
         <!-- 候选景点+投票 -->
         <div class="items-section">
-          <h4>📋 候选景点投票</h4>
+          <div class="items-title">
+            <h4>📋 候选景点投票</h4>
+            <el-button type="warning" size="small" @click="doResetVotes">重置投票</el-button>
+          </div>
           <div v-for="item in tripItems" :key="item.id" class="item-row">
             <div class="item-info">
               <span class="item-day">Day{{ item.day }}</span>
@@ -67,6 +76,7 @@
               <el-button :type="hasVoted(item.id, 'down') ? 'danger' : 'default'" size="small" @click="doVote(item.id, 'down')">
                 👎 {{ voteStats[item.id]?.down || 0 }}
               </el-button>
+              <el-button type="danger" size="small" text @click="doDeleteItem(item.id)">删除</el-button>
             </div>
           </div>
         </div>
@@ -114,6 +124,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
+        <el-button @click="resetCreateForm">重置</el-button>
         <el-button type="primary" @click="doCreate">创建</el-button>
       </template>
     </el-dialog>
@@ -122,13 +133,16 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { createTrip, getTripDetail, myTrips, joinTrip, addItem, vote, sendChat, getChatHistory, getConsensus, type Trip, type TripItem, type TripChat } from '@/api/trip'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { createTrip, getTripDetail, myTrips, joinTrip, addItem, vote, sendChat, getChatHistory, getConsensus, deleteTrip, deleteItem, resetVotes, type Trip, type TripItem, type TripChat } from '@/api/trip'
 
 const userName = ref(localStorage.getItem('wenlv_user') ? JSON.parse(localStorage.getItem('wenlv_user')!).nickname || '匿名用户' : '匿名用户')
 
 // 城市下拉选项（17个旅游城市，支持搜索过滤）
 const cityOptions = ['北京', '上海', '广州', '深圳', '杭州', '南京', '苏州', '成都', '重庆', '西安', '昆明', '厦门', '青岛', '三亚', '丽江', '大理', '桂林']
+
+const statusLabels: Record<string, string> = { planning: '规划中', ongoing: '进行中', finished: '已结束', cancelled: '已取消' }
+function statusLabel(s: string) { return statusLabels[s] || s }
 
 const myTripList = ref<Trip[]>([])
 const currentTrip = ref<Trip | null>(null)
@@ -230,6 +244,47 @@ function copyShareLink() {
   ElMessage.success('分享链接已复制')
 }
 
+async function doDeleteTrip(id: number) {
+  try {
+    await ElMessageBox.confirm('确定删除该行程？将同时清除其成员、候选景点、投票和聊天记录，此操作不可恢复。', '删除行程', { type: 'warning' })
+  } catch { return }
+  await deleteTrip(id)
+  ElMessage.success('行程已删除')
+  if (currentTrip.value?.id === id) {
+    currentTrip.value = null
+    members.value = []
+    tripItems.value = []
+    voteStats.value = {}
+    chatList.value = []
+    consensusList.value = []
+  }
+  await loadMyTrips()
+}
+
+async function doDeleteItem(itemId: number) {
+  if (!currentTrip.value) return
+  try {
+    await ElMessageBox.confirm('确定删除该候选景点？其投票记录将一并清除。', '删除候选景点', { type: 'warning' })
+  } catch { return }
+  await deleteItem(currentTrip.value.id, itemId)
+  ElMessage.success('已删除')
+  await loadTrip(currentTrip.value.id)
+}
+
+async function doResetVotes() {
+  if (!currentTrip.value) return
+  try {
+    await ElMessageBox.confirm('确定清空当前行程的全部投票记录？此操作不可恢复。', '重置投票', { type: 'warning' })
+  } catch { return }
+  await resetVotes(currentTrip.value.id)
+  ElMessage.success('投票已重置')
+  await loadTrip(currentTrip.value.id)
+}
+
+function resetCreateForm() {
+  createForm.value = { title: '', city: '', description: '' }
+}
+
 onMounted(() => loadMyTrips())
 </script>
 
@@ -238,7 +293,11 @@ onMounted(() => loadMyTrips())
 .left-panel { width: 300px; flex-shrink: 0; }
 .right-panel { flex: 1; }
 .card-title { font-weight: bold; }
-.trip-item { padding: 8px; border-radius: 4px; cursor: pointer; margin-bottom: 4px; }
+.trip-item { padding: 8px; border-radius: 4px; cursor: pointer; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
+.trip-info { flex: 1; min-width: 0; }
+.trip-delete { flex-shrink: 0; margin-left: 8px; }
+.join-actions { display: flex; gap: 8px; margin-top: 8px; }
+.items-title { display: flex; align-items: center; justify-content: space-between; }
 .trip-item:hover { background: #f5f7fa; }
 .trip-item.active { background: #ecf5ff; }
 .trip-name { font-weight: 500; }

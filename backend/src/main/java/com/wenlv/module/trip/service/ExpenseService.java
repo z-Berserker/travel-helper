@@ -140,6 +140,13 @@ public class ExpenseService {
         expenseMapper.deleteById(id);
     }
 
+    /** 重置账单：清空某行程的全部消费记录 */
+    public void deleteByTripId(Long tripId) {
+        LambdaQueryWrapper<Expense> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Expense::getTripId, tripId);
+        expenseMapper.delete(wrapper);
+    }
+
     /** 更新消费记录 */
     public Expense update(Long id, Expense expense) {
         Expense existing = expenseMapper.selectById(id);

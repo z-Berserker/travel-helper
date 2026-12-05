@@ -61,3 +61,15 @@ export function getChatHistory(tripId: number) {
 export function getConsensus(tripId: number) {
   return request.get<unknown, ApiResult<TripItem[]>>(`/trips/${tripId}/consensus`)
 }
+
+export function deleteTrip(id: number) {
+  return request.delete<unknown, ApiResult<void>>(`/trips/${id}`)
+}
+
+export function deleteItem(tripId: number, itemId: number) {
+  return request.delete<unknown, ApiResult<void>>(`/trips/${tripId}/items/${itemId}`)
+}
+
+export function resetVotes(tripId: number) {
+  return request.delete<unknown, ApiResult<void>>(`/trips/${tripId}/votes`)
+}
