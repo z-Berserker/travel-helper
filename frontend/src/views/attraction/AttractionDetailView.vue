@@ -33,8 +33,8 @@
         <el-descriptions-item label="门票价格">
           ￥{{ Number(attraction.ticketPrice || 0).toFixed(2) }}
         </el-descriptions-item>
-        <el-descriptions-item label="评分">{{ attraction.rating }}</el-descriptions-item>
-        <el-descriptions-item label="热度">{{ attraction.heat }}</el-descriptions-item>
+        <el-descriptions-item label="评分">{{ attraction.rating ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item label="热度">{{ attraction.heat ?? '-' }}</el-descriptions-item>
         <el-descriptions-item label="地址">{{ attraction.address || '-' }}</el-descriptions-item>
         <el-descriptions-item label="经纬度" :span="2">
           {{ attraction.longitude || '-' }}, {{ attraction.latitude || '-' }}
