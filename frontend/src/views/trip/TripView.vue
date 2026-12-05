@@ -65,7 +65,7 @@
         </div>
       </div>
       <div class="config-right">
-        <BaiduMap :markers="configMarkers" :show-polyline="true" :zoom="5" />
+        <BaiduMap :markers="configMarkers" :photo-markers="photoMarkers" :show-polyline="true" :zoom="5" @photo-click="handlePhotoClick" />
       </div>
     </template>
 
@@ -129,7 +129,8 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTrip, myTrips, deleteTrip, type Trip } from '@/api/trip'
 import { chatStream } from '@/api/ai'
-import BaiduMap, { type MapMarker } from '@/components/trip/BaiduMap.vue'
+import BaiduMap, { type MapMarker, type PhotoMarker } from '@/components/trip/BaiduMap.vue'
+import { pageAttractions } from '@/api/attraction'
 
 const userName = ref(localStorage.getItem('wenlv_user') ? JSON.parse(localStorage.getItem('wenlv_user')!).nickname || '匿名用户' : '匿名用户')
 const statusLabels: Record<string, string> = { planning: '规划中', ongoing: '进行中', finished: '已结束', cancelled: '已取消' }
@@ -262,12 +263,43 @@ async function doDeleteTrip(id: number) {
   await loadMyTrips()
 }
 
-onMounted(() => loadMyTrips())
+onMounted(() => {
+  loadMyTrips()
+  loadAttractions()
+})
+
+// ---- 景点图片标记（地图上知名景点照片，点击添加到目的地） ----
+const photoMarkers = ref<PhotoMarker[]>([])
+async function loadAttractions() {
+  try {
+    const res = await pageAttractions({ page: 1, size: 30 })
+    const records = res.data?.records || []
+    photoMarkers.value = records
+      .filter((a) => a.latitude && a.longitude && (a.coverImageSigned || a.coverImage))
+      .map((a) => ({
+        name: a.name,
+        img: a.coverImageSigned || a.coverImage || '',
+        lng: a.longitude!,
+        lat: a.latitude!,
+        city: a.city,
+      }))
+  } catch { /* 景点加载失败不影响主流程 */ }
+}
+
+function handlePhotoClick(p: PhotoMarker) {
+  const place = p.city || p.name
+  if (toPlaces.value.includes(place)) {
+    ElMessage.info(`${place} 已在目的地列表中`)
+    return
+  }
+  toPlaces.value.push(place)
+  ElMessage.success(`已添加 ${place} 到目的地`)
+}
 </script>
 
 <style scoped>
 .trip-page { width: 100%; }
-.trip-page.config { display: flex; height: calc(100vh - 60px); }
+.trip-page.config { display: flex; height: calc(100vh - 112px); }
 
 /* ---- 配置态 ---- */
 .config-left { width: 50%; background: linear-gradient(180deg, #f5f8fc, #eef2f8); padding: 30px; overflow-y: auto; }
@@ -307,7 +339,7 @@ onMounted(() => loadMyTrips())
 .empty-sub { font-size: 13px; margin-top: 4px; }
 
 /* ---- 生成态 ---- */
-.trip-page.result { display: flex; height: calc(100vh - 60px); }
+.trip-page.result { display: flex; height: calc(100vh - 112px); }
 .gen-left { width: 445px; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; background: #fff; }
 .gen-mid { width: 440px; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; background: #fff; }
 .gen-right { flex: 1; }

@@ -11,27 +11,39 @@ export interface MapMarker {
   city?: string
   color?: string
 }
+
+/** 景点图片标记（圆角照片+名称，点击添加到目的地） */
+export interface PhotoMarker {
+  name: string
+  img: string
+  lng: number
+  lat: number
+  city?: string
+}
 </script>
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 
 const props = withDefaults(defineProps<{
   markers?: MapMarker[]
+  photoMarkers?: PhotoMarker[]
   showPolyline?: boolean
   center?: { lng: number; lat: number }
   zoom?: number
 }>(), {
   markers: () => [],
+  photoMarkers: () => [],
   showPolyline: false,
   zoom: 5
 })
+
+const emit = defineEmits<{ (e: 'photoClick', p: PhotoMarker): void }>()
 
 const mapEl = ref<HTMLElement>()
 let map: BMapGL.Map | null = null
 let polyline: BMapGL.Polyline | null = null
 const resolvedPoints: BMapGL.Point[] = []
 
-// 常用城市坐标缓存（避免地理编码延迟与失败）
 const cityCoords: Record<string, [number, number]> = {
   '广州': [113.264, 23.129], '北京': [116.404, 39.915], '上海': [121.473, 31.230],
   '深圳': [114.057, 22.543], '杭州': [120.155, 30.274], '南京': [118.778, 32.058],
@@ -69,6 +81,38 @@ function drawPolylineIfReady() {
   map.addOverlay(polyline)
 }
 
+/** 添加景点图片覆盖物（圆角照片+名称，点击触发 photoClick） */
+function addPhotoOverlay(m: any, point: BMapGL.Point, photo: PhotoMarker) {
+  const Overlay = (BMapGL as any).Overlay
+  if (!Overlay) return
+  const ov: any = new Overlay()
+  ov.point = point
+  ov.map = m
+  ov.initialize = function (map: any) {
+    const div = document.createElement('div')
+    div.style.cssText = 'position:absolute;cursor:pointer;z-index:10;'
+    const img = document.createElement('img')
+    img.src = photo.img
+    img.style.cssText = 'width:60px;height:60px;border-radius:10px;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.35);display:block;object-fit:cover;'
+    const label = document.createElement('div')
+    label.textContent = photo.name
+    label.style.cssText = 'position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;background:rgba(0,0,0,0.65);border-radius:3px;padding:1px 6px;white-space:nowrap;'
+    div.appendChild(img)
+    div.appendChild(label)
+    div.onclick = () => emit('photoClick', photo)
+    map.getPanes().markerPane.appendChild(div)
+    this.div = div
+    return div
+  }
+  ov.draw = function () {
+    if (!this.div) return
+    const px = this.map.pointToOverlayPixel(this.point)
+    this.div.style.left = (px.x - 30) + 'px'
+    this.div.style.top = (px.y - 30) + 'px'
+  }
+  m.addOverlay(ov)
+}
+
 function renderMarkers() {
   if (!map) return
   map.clearOverlays()
@@ -79,10 +123,13 @@ function renderMarkers() {
     if (pt) {
       addMarkerAt(pt, m, i)
     } else if (m.city || m.name) {
-      // 地理编码兜底
       const geo = new BMapGL.Geocoder()
       geo.getPoint(m.city || m.name, (p) => { if (p) addMarkerAt(p, m, i) }, m.city)
     }
+  })
+  // 景点图片标记
+  props.photoMarkers.forEach((p) => {
+    addPhotoOverlay(map, new BMapGL.Point(p.lng, p.lat), p)
   })
 }
 
@@ -106,7 +153,7 @@ onMounted(() => {
   }
 })
 
-watch(() => props.markers, () => renderMarkers(), { deep: true })
+watch(() => [props.markers, props.photoMarkers], () => renderMarkers(), { deep: true })
 </script>
 
 <style scoped>
