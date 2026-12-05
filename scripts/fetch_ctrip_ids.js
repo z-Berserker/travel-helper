@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = 'D:/作业/ict/wenlv-demo';
+const ROOT = path.resolve(__dirname, '..'); // 项目根：跟随脚本位置，不依赖绝对路径
 const SRC = ROOT + '/sql/07_real_hotels.sql';
 const OUTDIR = ROOT + '/dataset/ctrip-match';
 const OUT_JSON = OUTDIR + '/ctrip-match.json';

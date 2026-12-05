@@ -6,8 +6,10 @@
 const fs = require('fs');
 const https = require('https');
 
-const SQL = 'D:/作业/ict/wenlv-demo/sql/07_real_hotels.sql';
-const OUT = 'D:/作业/ict/wenlv-demo/scripts/probe_result.json';
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const SQL = ROOT + '/sql/07_real_hotels.sql';
+const OUT = path.join(__dirname, 'probe_result.json');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36';
 
 function parseHotels() {

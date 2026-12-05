@@ -1,6 +1,7 @@
 // 合并二轮召回结果到主 JSON（去重，标记 grade=R2）
 const fs = require('fs');
-const ROOT = 'D:/作业/ict/wenlv-demo';
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..'); // 项目根：跟随脚本位置，不依赖绝对路径
 const JSONP = ROOT + '/dataset/ctrip-match/ctrip-match.json';
 const R2P = ROOT + '/dataset/ctrip-match/round2.json';
 

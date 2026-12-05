@@ -1,6 +1,7 @@
 // 依据 ctrip-match.json 生成可执行 SQL 与报告
 const fs = require('fs');
-const ROOT = 'D:/作业/ict/wenlv-demo';
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..'); // 项目根：跟随脚本位置，不依赖绝对路径
 const JSONP = ROOT + '/dataset/ctrip-match/ctrip-match.json';
 const OUT_SQL = ROOT + '/sql/15_ctrip_hotels.sql';
 const OUT_MD = ROOT + '/dataset/ctrip-match/report.md';

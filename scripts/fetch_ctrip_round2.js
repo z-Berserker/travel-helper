@@ -1,6 +1,7 @@
 // 对未采用的 44 家做第二轮召回：多关键词变体 + 城市前缀
 const fs = require('fs');
-const ROOT = 'D:/作业/ict/wenlv-demo';
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..'); // 项目根：跟随脚本位置，不依赖绝对路径
 const JSONP = ROOT + '/dataset/ctrip-match/ctrip-match.json';
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 

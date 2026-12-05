@@ -2,7 +2,9 @@
 const fs = require('fs');
 const https = require('https');
 
-const JSONP = 'D:/作业/ict/wenlv-demo/dataset/ctrip-match/ctrip-match.json';
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const JSONP = ROOT + '/dataset/ctrip-match/ctrip-match.json';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const NOISE = /[·•\.\-—_|｜/\\()（）\[\]【】{}<>《》"'“”‘’\s,，、:：;；!！?？+&＆@#￥$%^*=~`]/g;
 const BRAND = /酒店|宾馆|旅馆|公寓|客栈|民宿|度假|旅店|旅租|饭店|商务|精品|快捷|连锁|oyo/g;

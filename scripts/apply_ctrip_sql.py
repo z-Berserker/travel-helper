@@ -2,9 +2,12 @@
 """执行 sql/15_ctrip_hotels.sql（按分号切分逐条执行）"""
 import re
 import sys
+from pathlib import Path
+
 import pymysql
 
-SQL_FILE = r"D:/作业/ict/wenlv-demo/sql/15_ctrip_hotels.sql"
+# 项目根：跟随脚本位置，不依赖绝对路径
+SQL_FILE = str(Path(__file__).resolve().parent.parent / "sql" / "15_ctrip_hotels.sql")
 DB = dict(host="localhost", user="root", password="123456", database="wenlv_tourism", charset="utf8mb4")
 
 raw = open(SQL_FILE, encoding="utf-8").read()

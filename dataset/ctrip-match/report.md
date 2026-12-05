@@ -1,6 +1,6 @@
 # 携程酒店数据补全报告
 
-> 生成时间 2026-12-05 11:28:08　数据源：携程 H5 联想接口 `m.ctrip.com/restapi/h5api/globalsearch`（**无需登录**）
+> 生成时间 2026-12-05 12:52:14　数据源：携程 H5 联想接口 `m.ctrip.com/restapi/h5api/globalsearch`（**无需登录**）
 
 ## 一句话结论
 
