@@ -2,6 +2,8 @@ package com.wenlv.module.hotel.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.wenlv.amap.client.AmapClient;
+import com.wenlv.amap.client.AmapHotel;
 import com.wenlv.common.BusinessException;
 import com.wenlv.common.PageResult;
 import com.wenlv.module.hotel.entity.Hotel;
@@ -11,6 +13,8 @@ import com.wenlv.module.hotel.mapper.HotelMapper;
 import com.wenlv.module.hotel.mapper.HotelPriceCalendarMapper;
 import com.wenlv.module.hotel.mapper.HotelReviewMapper;
 import com.wenlv.storage.FileStorageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -35,26 +39,31 @@ import java.util.stream.Collectors;
 @Service
 public class HotelService {
 
+    private static final Logger log = LoggerFactory.getLogger(HotelService.class);
+
     private final HotelMapper hotelMapper;
     private final HotelReviewMapper reviewMapper;
     private final HotelPriceCalendarMapper priceCalendarMapper;
     private final FileStorageService fileStorageService;
+    private final AmapClient amapClient;
 
     public HotelService(HotelMapper hotelMapper,
                         HotelReviewMapper reviewMapper,
                         HotelPriceCalendarMapper priceCalendarMapper,
-                        FileStorageService fileStorageService) {
+                        FileStorageService fileStorageService,
+                        AmapClient amapClient) {
         this.hotelMapper = hotelMapper;
         this.reviewMapper = reviewMapper;
         this.priceCalendarMapper = priceCalendarMapper;
         this.fileStorageService = fileStorageService;
+        this.amapClient = amapClient;
     }
 
     /** 性价比推荐排行 */
     public List<Hotel> recommend(String city, String keyword, Integer limit) {
         List<Hotel> all = hotelMapper.selectList(buildWrapper(city, keyword, null, null));
         if (all.isEmpty()) {
-            return all;
+            return fetchFromAmap(city, keyword, limit);
         }
         int maxSales = all.stream().mapToInt(h -> h.getSales() == null ? 0 : h.getSales()).max().orElse(1);
         double maxPrice = all.stream().map(Hotel::getPrice).filter(p -> p != null && p.compareTo(BigDecimal.ZERO) > 0)
@@ -228,6 +237,57 @@ public class HotelService {
     }
 
     // ---------------- 私有 ----------------
+
+    /**
+     * 高德兜底抓取：数据库无酒店数据时，按城市/关键词调用高德 POI 搜索补位。
+     * 对应配置 amap.key（用于酒店数据抓取）。
+     */
+    private List<Hotel> fetchFromAmap(String city, String keyword, Integer limit) {
+        if (!amapClient.isConfigured()) {
+            return new ArrayList<>();
+        }
+        try {
+            List<AmapHotel> pois = amapClient.searchHotels(city, keyword, 50, 1);
+            List<Hotel> mapped = pois.stream()
+                    .map(this::toHotel)
+                    .collect(Collectors.toList());
+            int size = limit == null || limit <= 0 ? 10 : Math.min(limit, 50);
+            return mapped.size() > size ? mapped.subList(0, size) : mapped;
+        } catch (BusinessException e) {
+            log.warn("高德兜底抓取失败：{}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /** 高德 POI → Hotel 实体映射 */
+    private Hotel toHotel(AmapHotel a) {
+        Hotel h = new Hotel();
+        h.setName(a.name());
+        h.setCity(a.city());
+        h.setAddress(a.address());
+        if (StringUtils.hasText(a.location()) && a.location().contains(",")) {
+            String[] parts = a.location().split(",");
+            try { h.setLat(new BigDecimal(parts[0].trim())); } catch (Exception ignored) { }
+            if (parts.length > 1) { try { h.setLng(new BigDecimal(parts[1].trim())); } catch (Exception ignored) { } }
+        }
+        h.setPhone(a.tel());
+        if (StringUtils.hasText(a.rating())) {
+            try { h.setRating(new BigDecimal(a.rating().trim())); } catch (Exception ignored) { }
+        }
+        h.setCoverImage(a.photoUrl());
+        if (StringUtils.hasText(a.photoUrl()) && a.photoUrl().startsWith("http")) {
+            h.setCoverImageSigned(a.photoUrl());
+        }
+        h.setTags(a.type());
+        h.setPrice(BigDecimal.ZERO);
+        h.setSales(0);
+        h.setCommentCount(0);
+        h.setCreateTime(LocalDateTime.now());
+        h.setUpdateTime(LocalDateTime.now());
+        h.setDeleted(0);
+        enrichHotel(h);
+        return h;
+    }
 
     private LambdaQueryWrapper<Hotel> buildWrapper(String city, String keyword, BigDecimal minPrice, BigDecimal maxPrice) {
         LambdaQueryWrapper<Hotel> wrapper = new LambdaQueryWrapper<>();

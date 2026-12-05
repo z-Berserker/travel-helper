@@ -38,3 +38,8 @@ backend/src/main/resources/application-local.yml
 
 # 本机 AI 助手工作目录（个人笔记，不共享）
 .workbuddy/
+
+# 代码艺术工具目录
+.arts/
+.codeartsdoer/
+.security/

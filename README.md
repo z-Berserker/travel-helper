@@ -15,7 +15,8 @@
 | 用户管理、个人中心改密 | 已完成 |
 | RBAC 角色权限（ADMIN / VISITOR） | 已完成 |
 | 5A 景区数据集（362 条导入，共 386 条） | 已完成 |
-| 酒店性价比排行 + 携程预订链接 + AI 对话推荐卡片 | 已完成（高德POI真实数据 255 条） |
+| 4A / 3A 景区数据集（14,524 条导入） | 已完成 |
+| 酒店性价比排行 + 携程预订链接 + AI 对话推荐卡片 | 已完成（高德POI真实数据 255 条，220 家直达携程详情页） |
 | 华为云 RDS / OBS / DCS / MaaS / LTS 等 | 仅配置占位与接口，不开通资源 |
 | SIS / Moderation / CSS | 接口预留，本地有降级实现 |
 
@@ -151,6 +152,8 @@ MySQL 容器**首次启动**会自动执行 `sql/` 目录下全部 SQL 文件（
 - `07_real_hotels.sql` → **高德POI 真实酒店数据 255 条**
 - `08_meituan_prices.sql` → 52 条酒店真实价格回填
 - `09_fix_hotel_calendar_reviews.sql` → **修复 07 号脚本 TRUNCATE 后价格日历/评论变孤儿数据的问题，为 255 家酒店补齐未来 30 天日历与示例评论**
+- `13_import_4a_attractions.sql` → **4A 景区导入 5,089 条**
+- `14_import_3a_attractions.sql` → **3A 景区导入 9,435 条**
 
 无需手动导入，容器启动即就绪。
 
@@ -268,6 +271,17 @@ llm:
 
 - `GET /api/v1/attractions/stats`
 - `POST /api/v1/dataset/backup?date=yyyyMMdd`（仅 ADMIN）
+
+## 十三·补、4A / 3A 景区数据集
+
+- 4A 来源：维基百科《国家4A级旅游景区》（CC BY-SA 4.0），经 GitHub `lhai20262/china-scenic-mini-program`（MIT）整理
+- 3A 来源：SOYOBUS 工具箱《全国旅游景点大全》公开 3A 筛选页，经同一仓库整理
+- 4A 导入 5,089 条，3A 导入 9,435 条，合计 **14,524 条**
+- 数据文件：`sql/13_import_4a_attractions.sql`、`sql/14_import_3a_attractions.sql`
+- 来源说明与署名：`dataset/china-5a/SOURCE-4a-3a.md`
+- 生成脚本：`scripts/gen_4a_3a_sql.py`；原始解析：`dataset/china-5a/raw/parse-data.js`
+- 字段处理：province 全名、city 去末尾"市"（直辖市内区级回退为市名）、分类按名称关键词推断（兜底 `4A景区`/`3A景区`）、封面/坐标/票价/开放时间留空
+- 前端分类筛选已新增 `4A景区`、`3A景区` 选项
 
 ## 十四、封面图片
 

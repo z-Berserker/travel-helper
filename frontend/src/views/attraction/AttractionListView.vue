@@ -51,6 +51,8 @@
         <el-option label="动物园" value="动物园" />
         <el-option label="演艺" value="演艺" />
         <el-option label="5A景区" value="5A景区" />
+        <el-option label="4A景区" value="4A景区" />
+        <el-option label="3A景区" value="3A景区" />
       </el-select>
       <div class="price-range">
         <el-input-number
