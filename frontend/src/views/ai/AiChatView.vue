@@ -31,7 +31,7 @@
       <div class="chat-header">
         <div>
           <h3 class="page-title">AI 伴游</h3>
-          <p class="page-subtitle">景区路线问答 + 酒店性价比推荐 + 美团预订/外卖</p>
+          <p class="page-subtitle">景区路线问答 + 酒店性价比推荐 + 携程预订/外卖</p>
         </div>
         <el-button @click="newSession">清空当前会话</el-button>
       </div>
@@ -41,7 +41,7 @@
           <div class="bubble" v-if="item.content">{{ item.content }}</div>
           <!-- 酒店推荐卡片（持久化，刷新不丢失） -->
           <div class="hotel-cards" v-if="item.hotels && item.hotels.length">
-            <div class="cards-title">🏨 为你推荐 {{ item.hotels.length }} 家性价比酒店（点击可跳美团预订）</div>
+            <div class="cards-title">🏨 为你推荐 {{ item.hotels.length }} 家性价比酒店（点击可跳携程预订）</div>
             <div v-for="(h, hi) in item.hotels" :key="h.id" class="hotel-mini-card" @click="router.push(`/hotels/${h.id}`)">
               <div class="hc-rank">{{ hi + 1 }}</div>
               <div class="hc-info">
@@ -57,7 +57,7 @@
               </div>
               <div class="hc-right">
                 <div class="hc-price">¥{{ h.price }}</div>
-                <el-button size="small" type="warning" @click.stop="goMeituan(h)">去美团</el-button>
+                <el-button size="small" type="warning" @click.stop="goCtrip(h)">携程预订</el-button>
               </div>
             </div>
             <el-button text type="primary" class="more-hotels" @click="router.push('/hotels')">查看完整排行 →</el-button>
@@ -78,7 +78,6 @@
         <el-button size="small" round @click="quickRecommendHotels('广州')">🏨 广州长隆周边</el-button>
         <el-button size="small" round @click="quickRecommendHotels('三亚')">🏨 三亚海景酒店</el-button>
         <el-button size="small" round @click="quickRecommendHotels('丽江')">🏨 丽江古城客栈</el-button>
-        <el-button size="small" round type="warning" @click="goWaimai">🛵 美团外卖</el-button>
       </div>
 
       <div class="composer">
@@ -102,7 +101,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { chatStream, deleteSession, listMessages, listSessions, type AiSession } from '@/api/ai'
 import { recommend, type Hotel } from '@/api/hotel'
-import { buildMeituanUrl, meituanWindowFeatures } from '@/utils/meituan'
+import { buildCtripUrl } from '@/utils/ctrip'
 
 const router = useRouter()
 
@@ -206,11 +205,10 @@ async function quickRecommendHotels(city: string) {
   }
 }
 
-function goMeituan(hotel: Hotel) {
-  const url = buildMeituanUrl(hotel)
-  if (!window.open(url, '_blank', meituanWindowFeatures())) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
+function goCtrip(hotel: Hotel) {
+  const url = buildCtripUrl(hotel)
+  if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
 }
-function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 
 async function send() {
   const text = input.value.trim()
