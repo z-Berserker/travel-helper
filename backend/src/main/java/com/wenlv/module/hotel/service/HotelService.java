@@ -326,15 +326,21 @@ public class HotelService {
     /**
      * 生成携程酒店搜索深链（兜底）。
      * 实测：携程详情页 https://hotels.ctrip.com/hotels/{hotelId}.html 可直达具体酒店（需真实 hotelId）；
-     * 无 hotelId 时回退 H5 搜索页 m.ctrip.com/.../hotelsearch/search，由用户自行搜索。
-     * keyword 参数实测不会预填到搜索框，故只作为导流，不在网页内下单。
+     * 无 hotelId 时回退 H5 搜索结果页 /hotelsearch/list，关键词用"城市+店名"，实测能带出同城候选
+     * （旧的 /hotelsearch/search 页关键词不生效，故不再使用）。
      */
     private String buildMeituanUrl(Hotel hotel) {
-        String base = "https://m.ctrip.com/webapp/hotels/hotelsearch/search";
-        String keyword = StringUtils.hasText(hotel.getName())
-                ? hotel.getName()
-                : (StringUtils.hasText(hotel.getCity()) ? hotel.getCity() + "酒店" : "");
-        return base + "?keyword=" + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&redirectSearch=1";
+        String base = "https://m.ctrip.com/webapp/hotels/hotelsearch/list";
+        String keyword;
+        if (StringUtils.hasText(hotel.getName())) {
+            String name = hotel.getName();
+            keyword = StringUtils.hasText(hotel.getCity()) && !name.startsWith(hotel.getCity())
+                    ? hotel.getCity() + name
+                    : name;
+        } else {
+            keyword = StringUtils.hasText(hotel.getCity()) ? hotel.getCity() + "酒店" : "";
+        }
+        return base + "?keyword=" + URLEncoder.encode(keyword, StandardCharsets.UTF_8);
     }
 
     /** 填充签名封面 + 携程预订链接（详情页优先，其余回退搜索页） */
@@ -342,11 +348,12 @@ public class HotelService {
         if (StringUtils.hasText(hotel.getCoverImage()) && hotel.getCoverImage().startsWith("/")) {
             hotel.setCoverImageSigned(fileStorageService.signedUrl(hotel.getCoverImage()));
         }
-        // 已核对过 hotelId 的详情页直接保留；历史美团链接/空链接升级为携程搜索页兜底
+        // 已核对过 hotelId 的详情页直接保留；历史美团链接/空链接/旧搜索页升级为新的搜索深链
         String current = hotel.getMeituanUrl();
         boolean isCtrip = StringUtils.hasText(current)
                 && (current.startsWith("https://m.ctrip.com/") || current.startsWith("https://hotels.ctrip.com/"));
-        if (!isCtrip) {
+        boolean staleSearch = isCtrip && current.contains("/hotelsearch/search");
+        if (!isCtrip || staleSearch) {
             hotel.setMeituanUrl(buildMeituanUrl(hotel));
         }
     }
