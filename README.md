@@ -86,7 +86,7 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1
 | --- | --- |
 | 1 | 检查 JDK / Node 版本，缺了直接告诉你装哪个 |
 | 2 | 生成 `scripts\.env.local` 与 `backend\config\application-local.yml`（后者不入库，避免密钥外泄） |
-| 3 | 建库并导入 `sql\` 下 **全部 16 个脚本**（255 家酒店、5A/4A/3A 景区、携程直达 ID） |
+| 3 | 建库并导入 `sql\` 下 **全部 19 个脚本**（2615 家酒店 / 59 城、14910 个 5A/4A/3A 景区、携程直达 ID） |
 | 4 | 打包后端 jar；机器上没有 Maven 时**自动下载**一份到 `.tools\maven` |
 | 5 | 启动后端 8080、前端 5173，等 `/api/v1/health` 真返回 `database:UP` |
 | 6 | 打开浏览器 <http://localhost:5173/> |

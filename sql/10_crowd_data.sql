@@ -43,7 +43,9 @@ CREATE TABLE IF NOT EXISTS `crowd_forecast` (
 --       ≈ 110 万行，实测要跑 2 小时，一键部署会卡死在这一步。
 --       这里改为集合式 INSERT ... SELECT，同样的算法，约 1 分钟完成；
 --       已存在数据的景区自动跳过（可重复执行）。
--- 规则：基础人数 = min(heat,100) × 时段系数 × 周末 1.5，再按人数划拥挤度
+-- 规则：基础人数 = (10 + min(heat,15000)/200) × 时段系数 × 周末 1.5，再按人数划拥挤度
+--       热度已按 5A 4500~15000 / 4A 900~7000 / 3A 150~3000 的尺度补齐（见 sql/16），
+--       原先 min(heat,100) 会让所有热度≥100 的景区口径完全相同，这里改为线性缩放。
 -- ============================================
 DELIMITER $$
 DROP PROCEDURE IF EXISTS `sp_fill_crowd_data`$$
@@ -67,7 +69,7 @@ BEGIN
       a.id AS aid,
       d.dt AS dt,
       h.hr AS hr,
-      CEIL( LEAST(COALESCE(a.heat, 0), 100) *
+      CEIL( (10 + LEAST(COALESCE(a.heat, 0), 15000) / 200) *
         CASE WHEN h.hr BETWEEN 10 AND 14 THEN (80 + FLOOR(RAND() * 40))
              WHEN h.hr BETWEEN 8 AND 9   THEN (30 + FLOOR(RAND() * 30))
              ELSE (50 + FLOOR(RAND() * 30)) END
@@ -99,10 +101,10 @@ CALL sp_fill_crowd_data();
 INSERT IGNORE INTO crowd_forecast
   (attraction_id, date, best_hour_start, best_hour_end, expected_level, recommendation, confidence)
 SELECT a.id, CURDATE(),
-  CASE WHEN a.heat > 80 THEN 8 ELSE 9 END,
-  CASE WHEN a.heat > 80 THEN 10 ELSE 11 END,
-  CASE WHEN a.heat > 80 THEN 'medium' ELSE 'low' END,
-  CASE WHEN a.heat > 80
+  CASE WHEN a.heat >= 6000 THEN 8 ELSE 9 END,
+  CASE WHEN a.heat >= 6000 THEN 10 ELSE 11 END,
+  CASE WHEN a.heat >= 6000 THEN 'medium' ELSE 'low' END,
+  CASE WHEN a.heat >= 6000
        THEN '建议在上午8:00-10:00到达，避开10:00-14:00高峰时段，预计游览2-3小时'
        ELSE '全天人流适中，建议上午游览体验更佳，预计游览2-3小时' END,
   0.85

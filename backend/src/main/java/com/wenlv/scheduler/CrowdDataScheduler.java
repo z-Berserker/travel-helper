@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
  * 过去 7 天数据，部署后新的一天会断档。本任务每天凌晨自动补当天数据，并在应用启动
  * 就绪后幂等补一次当天数据，避免重启/新部署当天看不到人流量。
  *
- * <p>生成逻辑复刻 sp_fill_crowd_data：基础人数 = min(heat,100)，按时段系数计算，
+ * <p>生成逻辑复刻 sp_fill_crowd_data：基础人数 = 10 + min(heat,15000)/200，按时段系数计算，
  * 周末 1.5 倍加成，拥挤度分级 low/medium/high/peak。
  */
 @Component
@@ -67,8 +67,9 @@ public class CrowdDataScheduler {
     }
 
     private int fillForAttraction(Attraction a, LocalDate date) {
-        int heat = a.getHeat() == null ? 50 : a.getHeat();
-        int base = Math.min(heat, 100);
+        int heat = a.getHeat() == null ? 1000 : a.getHeat();
+        // 热度尺度：5A 4500~15000 / 4A 900~7000 / 3A 150~3000，折算成 10~85 的基础人数
+        double base = 10 + Math.min(heat, 15000) / 200.0;
         boolean weekend = date.getDayOfWeek() == DayOfWeek.SATURDAY
                 || date.getDayOfWeek() == DayOfWeek.SUNDAY;
         int isHoliday = weekend ? 1 : 0;
@@ -87,11 +88,11 @@ public class CrowdDataScheduler {
 
             int count;
             if (hour >= 10 && hour <= 14) {
-                count = base * (80 + rnd.nextInt(40));
+                count = (int) Math.ceil(base * (80 + rnd.nextInt(40)));
             } else if (hour <= 9) {
-                count = base * (30 + rnd.nextInt(30));
+                count = (int) Math.ceil(base * (30 + rnd.nextInt(30)));
             } else {
-                count = base * (50 + rnd.nextInt(30));
+                count = (int) Math.ceil(base * (50 + rnd.nextInt(30)));
             }
             if (isHoliday == 1) {
                 count = (int) Math.ceil(count * 1.5);
