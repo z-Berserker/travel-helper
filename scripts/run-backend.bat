@@ -7,4 +7,5 @@ for /f "usebackq tokens=1,* delims==" %%a in ("%~dp0.env.local") do (
         if not "%%a"=="" set "%%a=%%b"
     )
 )
-java -jar target\mxyxy-demo-0.1.0.jar --spring.profiles.active=local
+if not exist "%~dp0..\backend\logs" mkdir "%~dp0..\backend\logs"
+java -jar target\mxyxy-demo-0.1.0.jar --spring.profiles.active=local >> "%~dp0..\backend\logs\console.log" 2>&1
