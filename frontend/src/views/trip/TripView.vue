@@ -98,7 +98,7 @@
         </div>
         <div class="day-cards">
           <template v-if="activeDay === 0">
-            <div v-for="(card, i) in dayCards" :key="i" class="day-card" :style="{ borderLeftColor: cardColor(i) }">
+            <div v-for="(card, i) in dayCards" :key="i" class="day-card" :style="{ borderLeftColor: cardColor(i) }" @click="openDayDetail(i)">
               <div class="day-card-title">第{{ i + 1 }}天</div>
               <div class="day-card-body">{{ card.summary }}</div>
             </div>
@@ -121,6 +121,15 @@
         <BaiduMap :markers="genMarkers" :show-polyline="true" :zoom="6" />
       </div>
     </template>
+
+    <el-dialog v-model="detailVisible" :title="`第${detailDay}天 · 行程介绍`" width="640px" class="day-dialog" append-to-body>
+      <div class="day-dialog-body">
+        <div v-for="(seg, i) in detailSegments" :key="i" class="seg-block" :class="{ intro: seg.label === '概览' }">
+          <div v-if="seg.label && seg.label !== '概览'" class="seg-label">{{ seg.label }}</div>
+          <div class="seg-text">{{ seg.text }}</div>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -164,6 +173,28 @@ interface DayCard { summary: string; detail: string }
 const dayCards = ref<DayCard[]>([])
 const msgBox = ref<HTMLElement>()
 
+// ---- 天数介绍弹窗（点击卡片展示分段详情） ----
+const detailDay = ref(0)
+const detailVisible = ref(false)
+function openDayDetail(i: number) { detailDay.value = i + 1; detailVisible.value = true }
+const detailSegments = computed(() => {
+  const detail = dayCards.value[detailDay.value - 1]?.detail || ''
+  if (!detail) return []
+  const segs: { label: string; text: string }[] = []
+  const titleMatch = detail.match(/^第\s*\d+\s*天[：:]\s*(.+)$/m)
+  if (titleMatch) segs.push({ label: '概览', text: titleMatch[1].trim() })
+  const kw = '景点|餐饮|交通|费用|提示|住宿|游玩|行程|上午|下午|傍晚|晚上|午餐|晚餐'
+  const parts = detail.split(new RegExp('[-•]\\s*(' + kw + ')[：:]'))
+  for (let i = 1; i < parts.length; i += 2) {
+    const label = parts[i] || ''
+    const rest = parts[i + 1] || ''
+    const text = rest.split(new RegExp('[-•]\\s*(' + kw + ')[：:]'))[0].trim()
+    if (text) segs.push({ label, text })
+  }
+  if (!segs.length) segs.push({ label: '详情', text: detail })
+  return segs
+})
+
 const genMarkers = computed<MapMarker[]>(() => {
   const arr: MapMarker[] = []
   if (fromCities.value[0]) arr.push({ name: fromCities.value[0], city: fromCities.value[0], color: '#f04134' })
@@ -176,7 +207,7 @@ function cardColor(i: number) { return ['#287DFA', '#52C41A', '#FF7A45', '#7B5CF
 async function aiPlan() {
   if (!toPlaces.value.length) { ElMessage.warning('请输入目的地'); return }
   phase.value = 'result'
-  const prompt = `帮我规划从${fromCities.value.join('、')}到${toPlaces.value.join('、')}的${days.value}天行程，偏好${preference.value || '综合'}，按天给出详细安排（景点/餐饮/交通/费用），每天用"第X天"开头。`
+  const prompt = `帮我规划从${fromCities.value.join('、')}到${toPlaces.value.join('、')}的${days.value}天行程，偏好${preference.value || '综合'}。严格只规划${days.value}天，不要超过${days.value}天。按天给出详细安排，每天用"第X天"开头，包含景点、餐饮、交通、费用、提示。`
   aiMessages.value = [{ role: 'user', content: `我想去${toPlaces.value.join('、')}旅行，从${fromCities.value.join('、')}出发。玩${days.value}天。请帮我设计出行的详细行程。` }]
   planning.value = true
   let fullText = ''
@@ -186,10 +217,10 @@ async function aiPlan() {
       const last = aiMessages.value[aiMessages.value.length - 1]
       if (last && last.role === 'assistant') last.content = fullText
       else aiMessages.value.push({ role: 'assistant', content: fullText })
-      dayCards.value = parseDays(fullText)
+      dayCards.value = parseDays(fullText).slice(0, days.value)
       nextTick(() => { if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight })
     },
-    onDone: () => { planning.value = false; dayCards.value = parseDays(fullText) },
+    onDone: () => { planning.value = false; dayCards.value = parseDays(fullText).slice(0, days.value) },
     onError: () => { planning.value = false; ElMessage.error('AI规划失败，请重试') }
   })
 }
@@ -372,4 +403,14 @@ function handlePhotoClick(p: PhotoMarker) {
 @keyframes sk { 0% { background-position: 0 0; } 100% { background-position: 200px 0; } }
 .gen-actions { display: flex; gap: 12px; padding: 12px 16px; border-top: 1px solid #f0f0f0; }
 .gen-actions .btn-secondary, .gen-actions .btn-primary { flex: 1; }
+
+/* ---- 天数介绍弹窗 ---- */
+.day-card { cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+.day-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.day-dialog :deep(.el-dialog__body) { padding: 16px 24px; }
+.day-dialog-body { max-height: 60vh; overflow-y: auto; }
+.seg-block { background: #f7f8fa; border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+.seg-block.intro { background: linear-gradient(135deg, #e8f1ff, #f0f6ff); }
+.seg-label { font-weight: 600; color: #287dfa; font-size: 13px; margin-bottom: 6px; }
+.seg-text { font-size: 13px; color: #4e5969; line-height: 1.7; white-space: pre-wrap; }
 </style>
