@@ -1,0 +1,32 @@
+# 【本地配置】真实值仅存在于本文件，已被 .gitignore 忽略
+spring:
+  datasource:
+    dynamic:
+      datasource:
+        # 连接名：文旅用户信息
+        user:
+          url: jdbc:mysql://${DB_HOST:localhost}:3306/wenlv_user_info?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          username: ${DB_USERNAME:root}
+          password: ${DB_PASSWORD:}
+        # 连接名：文旅景区数据
+        tourism:
+          url: jdbc:mysql://${DB_HOST:localhost}:3306/wenlv_tourism?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          username: ${DB_USERNAME:root}
+          password: ${DB_PASSWORD:}
+
+storage:
+  local-path: .data/uploads
+  public-prefix: /uploads
+
+llm:
+  api-key: ${LLM_API_KEY:}
+  base-url: ${LLM_BASE_URL:}
+  model: ${LLM_MODEL:deepseek-v4.1-flash-1017}
+
+# 高德地图API（用于酒店数据抓取）
+amap:
+  key:${AMAP_KEY:}
+
+# 美团旅行助手（用于酒店价格查询）
+meituan:
+  token:${MEITUAN_TOKEN:}
