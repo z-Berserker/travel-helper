@@ -32,3 +32,6 @@ Thumbs.db
 .tools/
 *.lnk
 *.url
+
+# 本地配置（含密钥，不提交）
+backend/src/main/resources/application-local.yml

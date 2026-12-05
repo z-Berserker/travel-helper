@@ -88,8 +88,6 @@
       <div class="gen-mid">
         <div class="trip-tabs">
           <span class="tab active">行程详情</span>
-          <span class="tab">旅行灵感</span>
-          <span class="tab">预订管理</span>
         </div>
         <div class="day-pills">
           <span class="pill" :class="{ active: activeDay === 0 }" @click="activeDay = 0">总览</span>
@@ -150,7 +148,7 @@ const phase = ref<'config' | 'result'>('config')
 // ---- 配置态 ----
 const fromCities = ref<string[]>(['广州'])
 const fromInput = ref('')
-const toPlaces = ref<string[]>(['吉隆坡', '柬埔寨'])
+const toPlaces = ref<string[]>([])
 const toInput = ref('')
 const days = ref(3)
 const preference = ref('')
