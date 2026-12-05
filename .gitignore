@@ -38,6 +38,12 @@ Thumbs.db
 # 本地配置（含密钥，不提交）
 backend/src/main/resources/application-local.yml
 
+# 一键部署脚本生成的外部配置（含数据库密码，不提交；模板 .example 可提交）
+backend/config/
+
+# Docker 部署用的密码文件
+docker/.env
+
 # 后端脱离会话启动脚本（运行时生成，内含密钥，启动后自动删除）
 backend/.start-detached.cmd
 
