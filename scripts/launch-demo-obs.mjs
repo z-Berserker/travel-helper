@@ -11,7 +11,7 @@ const javaExe = process.env.JAVA_HOME
   ? join(process.env.JAVA_HOME, 'bin', 'java.exe')
   : 'java'
 const nodeExe = process.execPath
-const jarPath = join(root, 'backend', 'target', 'wenlv-demo-0.1.0.jar')
+const jarPath = join(root, 'backend', 'target', 'mxyxy-demo-0.1.0.jar')
 const vitePath = join(root, 'frontend', 'node_modules', 'vite', 'bin', 'vite.js')
 
 function log(message) {
@@ -59,7 +59,7 @@ async function checkHttp(url) {
 
 function stopWenlvBackend() {
   try {
-    const script = `Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -like '*wenlv-demo-0.1.0.jar*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
+    const script = `Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -like '*mxyxy-demo-0.1.0.jar*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
     execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
       windowsHide: true,
       stdio: 'ignore'

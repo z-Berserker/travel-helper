@@ -33,7 +33,9 @@ $files = @(
     "sql\04_import_5a_attractions.sql",
     "sql\05_update_5a_covers.sql",
     "sql\06_backfill_province.sql",
-    "sql\07_real_hotels.sql"
+    "sql\07_real_hotels.sql",
+    "sql\13_import_4a_attractions.sql",
+    "sql\14_import_3a_attractions.sql"
 )
 
 # 先清除含乱码数据的旧库，确保干净重建

@@ -64,4 +64,22 @@ public class TripController {
     public Result<List<TripItem>> consensus(@PathVariable Long id) {
         return Result.ok(tripService.getConsensusItems(id));
     }
+
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable Long id) {
+        tripService.deleteTrip(id);
+        return Result.ok(null);
+    }
+
+    @DeleteMapping("/{id}/items/{itemId}")
+    public Result<Void> deleteItem(@PathVariable Long id, @PathVariable Long itemId) {
+        tripService.deleteItem(id, itemId);
+        return Result.ok(null);
+    }
+
+    @DeleteMapping("/{id}/votes")
+    public Result<Void> resetVotes(@PathVariable Long id) {
+        tripService.resetVotes(id);
+        return Result.ok(null);
+    }
 }

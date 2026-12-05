@@ -51,4 +51,10 @@ public class ExpenseController {
         expenseService.delete(id);
         return Result.ok(null);
     }
+
+    @DeleteMapping("/reset")
+    public Result<Void> reset(@RequestParam Long tripId) {
+        expenseService.deleteByTripId(tripId);
+        return Result.ok(null);
+    }
 }

@@ -2,6 +2,8 @@ package com.wenlv.module.hotel.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.wenlv.amap.client.AmapClient;
+import com.wenlv.amap.client.AmapHotel;
 import com.wenlv.common.BusinessException;
 import com.wenlv.common.PageResult;
 import com.wenlv.module.hotel.entity.Hotel;
@@ -11,6 +13,8 @@ import com.wenlv.module.hotel.mapper.HotelMapper;
 import com.wenlv.module.hotel.mapper.HotelPriceCalendarMapper;
 import com.wenlv.module.hotel.mapper.HotelReviewMapper;
 import com.wenlv.storage.FileStorageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -35,26 +39,31 @@ import java.util.stream.Collectors;
 @Service
 public class HotelService {
 
+    private static final Logger log = LoggerFactory.getLogger(HotelService.class);
+
     private final HotelMapper hotelMapper;
     private final HotelReviewMapper reviewMapper;
     private final HotelPriceCalendarMapper priceCalendarMapper;
     private final FileStorageService fileStorageService;
+    private final AmapClient amapClient;
 
     public HotelService(HotelMapper hotelMapper,
                         HotelReviewMapper reviewMapper,
                         HotelPriceCalendarMapper priceCalendarMapper,
-                        FileStorageService fileStorageService) {
+                        FileStorageService fileStorageService,
+                        AmapClient amapClient) {
         this.hotelMapper = hotelMapper;
         this.reviewMapper = reviewMapper;
         this.priceCalendarMapper = priceCalendarMapper;
         this.fileStorageService = fileStorageService;
+        this.amapClient = amapClient;
     }
 
     /** 性价比推荐排行 */
     public List<Hotel> recommend(String city, String keyword, Integer limit) {
         List<Hotel> all = hotelMapper.selectList(buildWrapper(city, keyword, null, null));
         if (all.isEmpty()) {
-            return all;
+            return fetchFromAmap(city, keyword, limit);
         }
         int maxSales = all.stream().mapToInt(h -> h.getSales() == null ? 0 : h.getSales()).max().orElse(1);
         double maxPrice = all.stream().map(Hotel::getPrice).filter(p -> p != null && p.compareTo(BigDecimal.ZERO) > 0)
@@ -229,6 +238,57 @@ public class HotelService {
 
     // ---------------- 私有 ----------------
 
+    /**
+     * 高德兜底抓取：数据库无酒店数据时，按城市/关键词调用高德 POI 搜索补位。
+     * 对应配置 amap.key（用于酒店数据抓取）。
+     */
+    private List<Hotel> fetchFromAmap(String city, String keyword, Integer limit) {
+        if (!amapClient.isConfigured()) {
+            return new ArrayList<>();
+        }
+        try {
+            List<AmapHotel> pois = amapClient.searchHotels(city, keyword, 50, 1);
+            List<Hotel> mapped = pois.stream()
+                    .map(this::toHotel)
+                    .collect(Collectors.toList());
+            int size = limit == null || limit <= 0 ? 10 : Math.min(limit, 50);
+            return mapped.size() > size ? mapped.subList(0, size) : mapped;
+        } catch (BusinessException e) {
+            log.warn("高德兜底抓取失败：{}", e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /** 高德 POI → Hotel 实体映射 */
+    private Hotel toHotel(AmapHotel a) {
+        Hotel h = new Hotel();
+        h.setName(a.name());
+        h.setCity(a.city());
+        h.setAddress(a.address());
+        if (StringUtils.hasText(a.location()) && a.location().contains(",")) {
+            String[] parts = a.location().split(",");
+            try { h.setLat(new BigDecimal(parts[0].trim())); } catch (Exception ignored) { }
+            if (parts.length > 1) { try { h.setLng(new BigDecimal(parts[1].trim())); } catch (Exception ignored) { } }
+        }
+        h.setPhone(a.tel());
+        if (StringUtils.hasText(a.rating())) {
+            try { h.setRating(new BigDecimal(a.rating().trim())); } catch (Exception ignored) { }
+        }
+        h.setCoverImage(a.photoUrl());
+        if (StringUtils.hasText(a.photoUrl()) && a.photoUrl().startsWith("http")) {
+            h.setCoverImageSigned(a.photoUrl());
+        }
+        h.setTags(a.type());
+        h.setPrice(BigDecimal.ZERO);
+        h.setSales(0);
+        h.setCommentCount(0);
+        h.setCreateTime(LocalDateTime.now());
+        h.setUpdateTime(LocalDateTime.now());
+        h.setDeleted(0);
+        enrichHotel(h);
+        return h;
+    }
+
     private LambdaQueryWrapper<Hotel> buildWrapper(String city, String keyword, BigDecimal minPrice, BigDecimal maxPrice) {
         LambdaQueryWrapper<Hotel> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(city)) wrapper.eq(Hotel::getCity, city);
@@ -264,29 +324,29 @@ public class HotelService {
     }
 
     /**
-     * 生成美团酒店搜索深链。
-     * PC 站 hotel.meituan.com 对外部跳转返回 403，改用移动端 H5 搜索页（实测可访问），
-     * 以酒店名作为关键词，让用户在美团 App / H5 内自行完成预订（不爬取、不代下单）。
+     * 生成携程酒店搜索深链（兜底）。
+     * 实测：携程详情页 https://hotels.ctrip.com/hotels/{hotelId}.html 可直达具体酒店（需真实 hotelId）；
+     * 无 hotelId 时回退 H5 搜索页 m.ctrip.com/.../hotelsearch/search，由用户自行搜索。
+     * keyword 参数实测不会预填到搜索框，故只作为导流，不在网页内下单。
      */
     private String buildMeituanUrl(Hotel hotel) {
-        String base = "https://i.meituan.com/awp/h5/hotel/search/search.html";
-        if (StringUtils.hasText(hotel.getName())) {
-            return base + "?q=" + URLEncoder.encode(hotel.getName(), StandardCharsets.UTF_8);
-        }
-        if (StringUtils.hasText(hotel.getCity())) {
-            return base + "?q=" + URLEncoder.encode(hotel.getCity() + "酒店", StandardCharsets.UTF_8);
-        }
-        return base;
+        String base = "https://m.ctrip.com/webapp/hotels/hotelsearch/search";
+        String keyword = StringUtils.hasText(hotel.getName())
+                ? hotel.getName()
+                : (StringUtils.hasText(hotel.getCity()) ? hotel.getCity() + "酒店" : "");
+        return base + "?keyword=" + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&redirectSearch=1";
     }
 
-    /** 填充签名封面 + 美团深链 */
+    /** 填充签名封面 + 携程预订链接（详情页优先，其余回退搜索页） */
     private void enrichHotel(Hotel hotel) {
         if (StringUtils.hasText(hotel.getCoverImage()) && hotel.getCoverImage().startsWith("/")) {
             hotel.setCoverImageSigned(fileStorageService.signedUrl(hotel.getCoverImage()));
         }
-        // 统一升级旧链接：PC 站 403、缺失城市拼音或 keyword 参数不生效的都换成 H5 深链
+        // 已核对过 hotelId 的详情页直接保留；历史美团链接/空链接升级为携程搜索页兜底
         String current = hotel.getMeituanUrl();
-        if (!StringUtils.hasText(current) || !current.startsWith("https://i.meituan.com/")) {
+        boolean isCtrip = StringUtils.hasText(current)
+                && (current.startsWith("https://m.ctrip.com/") || current.startsWith("https://hotels.ctrip.com/"));
+        if (!isCtrip) {
             hotel.setMeituanUrl(buildMeituanUrl(hotel));
         }
     }

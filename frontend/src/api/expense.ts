@@ -39,3 +39,7 @@ export function updateExpense(id: number, data: Partial<Expense>) {
 export function deleteExpense(id: number) {
   return request.delete<unknown, ApiResult<void>>(`/expenses/${id}`)
 }
+
+export function resetExpenses(tripId: number) {
+  return request.delete<unknown, ApiResult<void>>('/expenses/reset', { params: { tripId } })
+}
