@@ -1,0 +1,67 @@
+:root {
+  --wenlv-primary: #2f6bff;
+  --wenlv-bg: #f5f7fa;
+  --wenlv-border: #e5e7eb;
+  --wenlv-text: #1f2937;
+  --wenlv-muted: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--wenlv-bg);
+  color: var(--wenlv-text);
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--wenlv-primary);
+  text-decoration: none;
+}
+
+.page-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 24px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.page-subtitle {
+  margin: 4px 0 0;
+  color: var(--wenlv-muted);
+  font-size: 12px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.muted {
+  color: var(--wenlv-muted);
+  font-size: 12px;
+}

@@ -1,0 +1,47 @@
+import request, { type ApiResult } from '@/utils/request'
+
+export interface UserInfo {
+  id: number
+  username: string
+  nickname: string
+  avatar?: string
+  phone?: string
+  email?: string
+  status: number
+  lastLoginTime?: string
+  firstLogin: number
+  roles?: string[]
+}
+
+export interface LoginResponse {
+  token: string
+  user: UserInfo
+  firstLogin: boolean
+}
+
+export interface RegisterPayload {
+  username: string
+  password: string
+  confirmPassword: string
+  nickname?: string
+}
+
+export function login(data: { username: string; password: string }) {
+  return request.post<unknown, ApiResult<LoginResponse>>('/auth/login', data)
+}
+
+export function register(data: RegisterPayload) {
+  return request.post<unknown, ApiResult<LoginResponse>>('/auth/register', data)
+}
+
+export function getMe() {
+  return request.get<unknown, ApiResult<UserInfo>>('/auth/me')
+}
+
+export function changePassword(data: { oldPassword: string; newPassword: string }) {
+  return request.post<unknown, ApiResult<null>>('/auth/change-password', data)
+}
+
+export function logout() {
+  return request.post<unknown, ApiResult<null>>('/auth/logout')
+}

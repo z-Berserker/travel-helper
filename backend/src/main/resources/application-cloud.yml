@@ -1,0 +1,36 @@
+# 【华为云接入-云配置】全部为环境变量占位，禁止写入真实密钥
+spring:
+  datasource:
+    dynamic:
+      datasource:
+        # 连接名：文旅用户信息（RDS 内网地址）
+        user:
+          url: ${DB_USER_URL:}
+          username: ${DB_USERNAME:}
+          password: ${DB_PASSWORD:}
+        # 连接名：文旅景区数据（RDS 内网地址）
+        tourism:
+          url: ${DB_TOURISM_URL:}
+          username: ${DB_USERNAME:}
+          password: ${DB_PASSWORD:}
+  data:
+    redis:
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+llm:
+  # 华为云 MaaS API Key，建议由 DEW 或环境变量注入
+  api-key: ${MAAS_API_KEY:}
+  # MaaS 推理端点，填写到 /v1 为止，例如 https://xxx/v1（以控制台为准）
+  base-url: ${MAAS_BASE_URL:}
+  model: ${MAAS_MODEL:deepseek-v4.1-flash-1017}
+
+obs:
+  # OBS 访问域名，例如 https://obs.cn-southwest-2.myhuaweicloud.com
+  endpoint: ${OBS_ENDPOINT:}
+  ak: ${OBS_AK:}
+  sk: ${OBS_SK:}
+  bucket: ${OBS_BUCKET:}
+  # 可选：桶访问域名或 CDN 域名；不填时按 bucket.endpoint 拼接
+  public-url: ${OBS_PUBLIC_URL:}
