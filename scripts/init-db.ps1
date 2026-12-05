@@ -34,6 +34,11 @@ $files = @(
     "sql\05_update_5a_covers.sql",
     "sql\06_backfill_province.sql",
     "sql\07_real_hotels.sql",
+    "sql\08_meituan_prices.sql",
+    "sql\09_fix_hotel_calendar_reviews.sql",
+    "sql\10_crowd_data.sql",
+    "sql\11_trip_collaboration.sql",
+    "sql\12_expense.sql",
     "sql\13_import_4a_attractions.sql",
     "sql\14_import_3a_attractions.sql"
 )

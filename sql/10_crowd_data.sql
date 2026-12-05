@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS `crowd_forecast` (
 
 -- 批量生成模拟人流量数据（基于景区热度和时间规律）
 DELIMITER $$
-CREATE PROCEDURE IF NOT EXISTS `sp_fill_crowd_data`()
+DROP PROCEDURE IF EXISTS `sp_fill_crowd_data`$$
+CREATE PROCEDURE `sp_fill_crowd_data`()
 BEGIN
   DECLARE done INT DEFAULT 0;
   DECLARE v_id BIGINT;
@@ -50,7 +51,7 @@ BEGIN
   DECLARE v_level VARCHAR(10);
   DECLARE v_dow INT;
   DECLARE v_is_holiday TINYINT;
-  DECLARE cur CURSOR FOR SELECT id, heat FROM attraction WHERE deleted=0 AND status=1;
+  DECLARE cur CURSOR FOR SELECT id, heat FROM attraction WHERE deleted=0 AND status=1 AND heat IS NOT NULL;
   DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;
   
   OPEN cur;
