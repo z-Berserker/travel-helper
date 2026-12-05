@@ -90,6 +90,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Location, ShoppingCart, Food } from '@element-plus/icons-vue'
 import { addReview, getHotelDetail, type Hotel, type HotelPriceCalendar, type HotelReview } from '@/api/hotel'
+import { buildMeituanUrl } from '@/utils/meituan'
 
 const route = useRoute()
 const loading = ref(false)
@@ -99,7 +100,7 @@ const reviews = ref<HotelReview[]>([])
 const reviewForm = ref({ userName: '', rating: 5, content: '' })
 
 const coverUrl = computed(() => hotel.value?.coverImageSigned || hotel.value?.coverImage || '')
-const meituanUrl = computed(() => hotel.value?.meituanUrl || 'https://i.meituan.com/awp/h5/hotel/search/search.html')
+const meituanUrl = computed(() => hotel.value ? buildMeituanUrl(hotel.value) : 'https://www.meituan.com/hotel/')
 
 async function load() {
   const id = Number(route.params.id)
