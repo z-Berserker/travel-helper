@@ -20,8 +20,6 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -324,36 +322,31 @@ public class HotelService {
     }
 
     /**
-     * 生成携程酒店搜索深链（兜底）。
-     * 实测：携程详情页 https://hotels.ctrip.com/hotels/{hotelId}.html 可直达具体酒店（需真实 hotelId）；
-     * 无 hotelId 时回退 H5 搜索结果页 /hotelsearch/list，关键词用"城市+店名"，实测能带出同城候选
-     * （旧的 /hotelsearch/search 页关键词不生效，故不再使用）。
+     * 携程预订链接兜底（仅在后台新建酒店、库里没有链接时使用）。
+     *
+     * <p>有携程门店的酒店，链接由 sql/19 + sql/21 直接写成详情页落库：
+     * {@code https://hotels.ctrip.com/hotels/{hotelId}.html}；
+     * 没有门店的酒店已在 sql/21 里整条软删，不会出现在列表里。
+     *
+     * <p>历史做法是拼 H5 搜索页 {@code /hotelsearch/list?keyword=城市+店名}，但实测该页
+     * 忽略关键词、固定渲染上海默认列表（等于把用户丢到错误城市），已废弃。
      */
     private String buildMeituanUrl(Hotel hotel) {
-        String base = "https://m.ctrip.com/webapp/hotels/hotelsearch/list";
-        String keyword;
-        if (StringUtils.hasText(hotel.getName())) {
-            String name = hotel.getName();
-            keyword = StringUtils.hasText(hotel.getCity()) && !name.startsWith(hotel.getCity())
-                    ? hotel.getCity() + name
-                    : name;
-        } else {
-            keyword = StringUtils.hasText(hotel.getCity()) ? hotel.getCity() + "酒店" : "";
-        }
-        return base + "?keyword=" + URLEncoder.encode(keyword, StandardCharsets.UTF_8);
+        return "https://hotels.ctrip.com/";
     }
 
-    /** 填充签名封面 + 携程预订链接（详情页优先，其余回退搜索页） */
+    /** 填充签名封面 + 携程预订链接（只认详情页，其余一律按无门店处理） */
     private void enrichHotel(Hotel hotel) {
         if (StringUtils.hasText(hotel.getCoverImage()) && hotel.getCoverImage().startsWith("/")) {
             hotel.setCoverImageSigned(fileStorageService.signedUrl(hotel.getCoverImage()));
         }
-        // 已核对过 hotelId 的详情页直接保留；历史美团链接/空链接/旧搜索页升级为新的搜索深链
+        // 只保留真正的携程详情页（/hotels/<hotelId>.html）。
+        // 历史遗留的搜索页链接（/hotelsearch/list、/hotelsearch/search）实测关键词不生效，
+        // 会落到上海默认列表，因此不再沿用，统一降级为携程酒店频道首页。
         String current = hotel.getMeituanUrl();
-        boolean isCtrip = StringUtils.hasText(current)
-                && (current.startsWith("https://m.ctrip.com/") || current.startsWith("https://hotels.ctrip.com/"));
-        boolean staleSearch = isCtrip && current.contains("/hotelsearch/search");
-        if (!isCtrip || staleSearch) {
+        boolean isDetail = StringUtils.hasText(current)
+                && current.matches("^https://hotels\\.ctrip\\.com/hotels/\\d+\\.html$");
+        if (!isDetail) {
             hotel.setMeituanUrl(buildMeituanUrl(hotel));
         }
     }

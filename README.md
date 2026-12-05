@@ -98,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1
 | --- | --- |
 | 1 | 检查 JDK / Node 版本，缺了直接告诉你装哪个 |
 | 2 | 生成 `scripts\.env.local` 与 `backend\config\application-local.yml`（后者不入库，避免密钥外泄） |
-| 3 | 建库并导入 `sql\` 下 **全部 19 个脚本**（2615 家酒店 / 59 城、14910 个 5A/4A/3A 景区、携程直达 ID） |
+| 3 | 建库并导入 `sql\` 下 **全部 20 个脚本**（2008 家酒店 / 59 城、14910 个 5A/4A/3A 景区、全部酒店携程详情页直达） |
 | 4 | 打包后端 jar；机器上没有 Maven 时**自动下载**一份到 `.tools\maven` |
 | 5 | 启动后端 8080、前端 5173，等 `/api/v1/health` 真返回 `database:UP` |
 | 6 | 打开浏览器 <http://localhost:5173/> |
@@ -217,6 +217,11 @@ MySQL 容器**首次启动**会自动执行 `sql/` 目录下全部 SQL 文件（
 - `13_import_4a_attractions.sql` → **4A 景区导入 5,089 条**
 - `14_import_3a_attractions.sql` → **3A 景区导入 9,435 条**
 - `15_ctrip_hotels.sql` → **220 家酒店携程 ID / 直达详情页链接**
+- `16_enrich_attractions.sql` → 4A/3A 评分、热度、封面、坐标补齐 + 重建人流
+- `17_more_hotels.sql` → **高德POI 新增 2360 家酒店 / 59 城**
+- `18_ticket_price.sql` → 4A/3A 门票参考价
+- `19_ctrip_ids_more.sql` → **新增 1788 家酒店携程 ID（详情页标题已回验）**
+- `21_purge_hotels_without_ctrip.sql` → **删除携程查不到门店的 607 家，保留 2008 家全部直达详情页**
 
 无需手动导入，容器启动即就绪。后端容器会等 MySQL 健康检查通过后才启动，避免首次连接失败。
 
