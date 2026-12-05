@@ -36,6 +36,9 @@ Thumbs.db
 # 本地配置（含密钥，不提交）
 backend/src/main/resources/application-local.yml
 
+# 后端脱离会话启动脚本（运行时生成，内含密钥，启动后自动删除）
+backend/.start-detached.cmd
+
 # 本机 AI 助手工作目录（个人笔记，不共享）
 .workbuddy/
 
