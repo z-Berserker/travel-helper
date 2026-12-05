@@ -309,9 +309,13 @@ if (-not $dbPass -or $dbPass -eq 'your_mysql_password') {
     try { $dbPass = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
     finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
     if (-not $dbPass) { Fail '数据库密码为空' '可重跑并加 -DbPassword 你的密码，或手工编辑 scripts\.env.local' }
+}
 
-    # 回写，下次不再询问
-    $content = Get-Content $envFile -Encoding UTF8
+# 把密码回写到 .env.local（占位值或与当前不同就更新），下次不用再问
+$curPass = ''
+if ($envMap.ContainsKey('DB_PASSWORD')) { $curPass = $envMap['DB_PASSWORD'] }
+if ($curPass -ne $dbPass) {
+    $content = @(Get-Content $envFile -Encoding UTF8)
     $wrote = $false
     for ($i = 0; $i -lt $content.Count; $i++) {
         if ($content[$i] -match '^\s*DB_PASSWORD\s*=') { $content[$i] = "DB_PASSWORD=$dbPass"; $wrote = $true }
