@@ -97,7 +97,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Location, ShoppingCart } from '@element-plus/icons-vue'
 import { listCities, listHotels, recommend, type Hotel } from '@/api/hotel'
-import { buildMeituanUrl } from '@/utils/meituan'
+import { buildMeituanUrl, meituanWindowFeatures } from '@/utils/meituan'
 
 const router = useRouter()
 const cities = ref<string[]>([])
@@ -149,7 +149,7 @@ function resetFilter() { city.value = ''; keyword.value = ''; priceRange.value =
 function rankClass(idx: number) { return idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : '' }
 function goMeituan(h: Hotel) {
   const url = buildMeituanUrl(h)
-  if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
+  if (!window.open(url, '_blank', meituanWindowFeatures())) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
 }
 function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 function goDetail(id: number) { router.push(`/hotels/${id}`) }

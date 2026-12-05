@@ -40,7 +40,7 @@
             </el-button>
           </div>
           <div class="booking-tip">
-            预订在美团完成（本 Demo 仅跳转搜索页，不代下单）；如未自动打开，请允许弹窗或
+            预订在美团完成（本 Demo 只跳到美团酒店搜索页，需在美团内输入酒店名，不代下单）；如未自动打开，请允许弹窗或
             <a :href="meituanUrl" target="_blank" rel="noopener">点此手动打开</a>。
           </div>
         </div>
@@ -90,7 +90,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Location, ShoppingCart, Food } from '@element-plus/icons-vue'
 import { addReview, getHotelDetail, type Hotel, type HotelPriceCalendar, type HotelReview } from '@/api/hotel'
-import { buildMeituanUrl } from '@/utils/meituan'
+import { buildMeituanUrl, meituanWindowFeatures } from '@/utils/meituan'
 
 const route = useRoute()
 const loading = ref(false)
@@ -122,7 +122,7 @@ function formatWeek(d: string) {
 
 function goMeituan() {
   const url = meituanUrl.value
-  const win = window.open(url, '_blank', 'noopener')
+  const win = window.open(url, '_blank', meituanWindowFeatures())
   if (!win) {
     ElMessage.warning('弹窗被拦截，请在下方点「点此手动打开」')
   } else {

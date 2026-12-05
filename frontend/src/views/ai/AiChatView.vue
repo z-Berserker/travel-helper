@@ -102,7 +102,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { chatStream, deleteSession, listMessages, listSessions, type AiSession } from '@/api/ai'
 import { recommend, type Hotel } from '@/api/hotel'
-import { buildMeituanUrl } from '@/utils/meituan'
+import { buildMeituanUrl, meituanWindowFeatures } from '@/utils/meituan'
 
 const router = useRouter()
 
@@ -208,7 +208,7 @@ async function quickRecommendHotels(city: string) {
 
 function goMeituan(hotel: Hotel) {
   const url = buildMeituanUrl(hotel)
-  if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
+  if (!window.open(url, '_blank', meituanWindowFeatures())) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
 }
 function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 
