@@ -24,6 +24,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,7 +60,7 @@ public class HotelService {
 
     /** 性价比推荐排行 */
     public List<Hotel> recommend(String city, String keyword, Integer limit) {
-        List<Hotel> all = hotelMapper.selectList(buildWrapper(city, keyword, null, null));
+        List<Hotel> all = hotelMapper.selectList(buildWrapper(city, null, keyword, null, null));
         if (all.isEmpty()) {
             return fetchFromAmap(city, keyword, limit);
         }
@@ -78,10 +79,10 @@ public class HotelService {
     }
 
     /** 分页查询 */
-    public PageResult<Hotel> page(long page, long size, String city, String keyword,
+    public PageResult<Hotel> page(long page, long size, String city, String cities, String keyword,
                                   BigDecimal minPrice, BigDecimal maxPrice) {
         Page<Hotel> pageData = new Page<>(page, size);
-        Page<Hotel> result = hotelMapper.selectPage(pageData, buildWrapper(city, keyword, minPrice, maxPrice));
+        Page<Hotel> result = hotelMapper.selectPage(pageData, buildWrapper(city, cities, keyword, minPrice, maxPrice));
         result.getRecords().forEach(this::enrichHotel);
         return PageResult.of(result);
     }
@@ -287,9 +288,19 @@ public class HotelService {
         return h;
     }
 
-    private LambdaQueryWrapper<Hotel> buildWrapper(String city, String keyword, BigDecimal minPrice, BigDecimal maxPrice) {
+    private LambdaQueryWrapper<Hotel> buildWrapper(String city, String cities, String keyword, BigDecimal minPrice, BigDecimal maxPrice) {
         LambdaQueryWrapper<Hotel> wrapper = new LambdaQueryWrapper<>();
-        if (StringUtils.hasText(city)) wrapper.eq(Hotel::getCity, city);
+        // cities（逗号分隔城市集合）优先：用于“选省份 = 查全省”场景
+        if (StringUtils.hasText(cities)) {
+            java.util.List<String> cityList = Arrays.stream(cities.split(","))
+                    .map(String::trim)
+                    .filter(StringUtils::hasText)
+                    .distinct()
+                    .collect(Collectors.toList());
+            if (!cityList.isEmpty()) wrapper.in(Hotel::getCity, cityList);
+        } else if (StringUtils.hasText(city)) {
+            wrapper.eq(Hotel::getCity, city);
+        }
         if (StringUtils.hasText(keyword)) {
             wrapper.and(w -> w.like(Hotel::getName, keyword).or().like(Hotel::getAddress, keyword).or().like(Hotel::getTags, keyword));
         }

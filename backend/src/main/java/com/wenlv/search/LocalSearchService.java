@@ -26,7 +26,8 @@ public class LocalSearchService implements SearchService {
 
     @Override
     public IPage<Attraction> search(long page, long size, String keyword, String city, String province,
-                                   String level, String category, BigDecimal minPrice, BigDecimal maxPrice) {
+                                   String level, String category, BigDecimal minPrice, BigDecimal maxPrice,
+                                   String sortBy, String sortOrder) {
         Page<Attraction> pager = new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), 100));
         LambdaQueryWrapper<Attraction> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(keyword)) {
@@ -52,7 +53,7 @@ public class LocalSearchService implements SearchService {
         if (maxPrice != null) {
             wrapper.le(Attraction::getTicketPrice, maxPrice);
         }
-        wrapper.orderByDesc(Attraction::getHeat).orderByDesc(Attraction::getId);
+        SearchService.applyAttractionSort(wrapper, sortBy, sortOrder);
         return attractionMapper.selectPage(pager, wrapper);
     }
 }

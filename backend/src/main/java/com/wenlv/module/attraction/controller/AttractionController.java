@@ -41,8 +41,11 @@ public class AttractionController {
             @RequestParam(required = false) String level,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice) {
-        return Result.ok(attractionService.page(page, size, keyword, city, province, level, category, minPrice, maxPrice));
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortOrder) {
+        return Result.ok(attractionService.page(page, size, keyword, city, province, level, category,
+                minPrice, maxPrice, sortBy, sortOrder));
     }
 
     @GetMapping("/regions")

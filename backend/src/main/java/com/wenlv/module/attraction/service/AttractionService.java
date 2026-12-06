@@ -37,9 +37,11 @@ public class AttractionService {
     }
 
     public PageResult<Attraction> page(long page, long size, String keyword, String city, String province,
-                                       String level, String category, BigDecimal minPrice, BigDecimal maxPrice) {
+                                       String level, String category, BigDecimal minPrice, BigDecimal maxPrice,
+                                       String sortBy, String sortOrder) {
         PageResult<Attraction> result = PageResult.of(
-                searchService.search(page, size, keyword, city, province, level, category, minPrice, maxPrice));
+                searchService.search(page, size, keyword, city, province, level, category, minPrice, maxPrice,
+                        sortBy, sortOrder));
         result.getRecords().forEach(this::fillSignedCover);
         return result;
     }

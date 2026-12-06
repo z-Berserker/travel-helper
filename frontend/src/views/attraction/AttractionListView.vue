@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h3 class="page-title">景区管理</h3>
-        <p class="page-subtitle">共 {{ total }} 个景区，按热度排序</p>
+        <p class="page-subtitle">共 {{ total }} 个景区 · 当前排序：{{ sortText }}</p>
       </div>
       <el-button v-if="isAdmin" type="primary" @click="openCreate">新增景区</el-button>
     </div>
@@ -89,8 +89,8 @@
       <el-button @click="reset">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="records" stripe>
-      <el-table-column label="封面" width="90">
+<el-table v-loading="loading" :data="records" stripe :default-sort="{ prop: 'heat', order: 'descending' }" @sort-change="onSortChange">
+<el-table-column label="封面" width="90">
         <template #default="scope">
           <el-image
             v-if="scope.row.coverImageSigned || scope.row.coverImage"
@@ -105,15 +105,15 @@
           <span v-else class="muted">无图</span>
         </template>
       </el-table-column>
-      <el-table-column prop="name" label="景区名称" min-width="180" />
-      <el-table-column prop="city" label="城市" width="90" />
-      <el-table-column prop="level" label="等级" width="80" />
+      <el-table-column prop="name" label="景区名称" min-width="180" sortable="custom" :sort-orders="['ascending', 'descending']" />
+      <el-table-column prop="city" label="城市" width="100" sortable="custom" :sort-orders="['ascending', 'descending']" />
+      <el-table-column prop="level" label="等级" width="85" sortable="custom" :sort-orders="['ascending', 'descending']" />
       <el-table-column prop="category" label="分类" width="110" />
-      <el-table-column label="票价" width="90">
+      <el-table-column prop="ticketPrice" label="票价" width="95" sortable="custom" :sort-orders="['descending', 'ascending']">
         <template #default="scope">￥{{ Number(scope.row.ticketPrice || 0).toFixed(2) }}</template>
       </el-table-column>
-      <el-table-column prop="rating" label="评分" width="80" />
-      <el-table-column prop="heat" label="热度" width="90" />
+      <el-table-column prop="rating" label="评分" width="85" sortable="custom" :sort-orders="['descending', 'ascending']" />
+      <el-table-column prop="heat" label="热度" width="95" sortable="custom" :sort-orders="['descending', 'ascending']" />
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="goDetail(scope.row.id)">详情</el-button>
@@ -237,7 +237,29 @@ const query = reactive({
   level: '',
   category: '',
   minPrice: undefined as number | undefined,
-  maxPrice: undefined as number | undefined
+  maxPrice: undefined as number | undefined,
+  sortBy: 'heat',
+  sortOrder: 'desc'
+})
+
+/** 点击表头排序（服务端排序，跨页生效） */
+function onSortChange({ prop, order }: { prop: string; order: string | null }) {
+  if (!order) { query.sortBy = 'heat'; query.sortOrder = 'desc' }
+  else {
+    query.sortBy = prop === 'ticketPrice' ? 'price' : prop
+    query.sortOrder = order === 'ascending' ? 'asc' : 'desc'
+  }
+  search()
+}
+
+const SORT_LABELS: Record<string, string> = { name: '景区名称', city: '城市', level: '等级', price: '票价', rating: '评分', heat: '热度' }
+const sortText = computed(() => {
+  const label = SORT_LABELS[query.sortBy] || '热度'
+  const asc = query.sortOrder === 'asc'
+  if (query.sortBy === 'city' || query.sortBy === 'level') {
+    return `${label}分组（同${label}排在一起），组内按热度从高到低`
+  }
+  return asc ? `${label}从低到高` : `${label}从高到低`
 })
 
 const cityOptions = computed(() => {
@@ -302,6 +324,8 @@ function reset() {
   query.category = ''
   query.minPrice = undefined
   query.maxPrice = undefined
+  query.sortBy = 'heat'
+  query.sortOrder = 'desc'
   query.page = 1
   load()
 }

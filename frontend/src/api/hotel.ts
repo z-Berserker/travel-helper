@@ -64,6 +64,8 @@ export function listHotels(params: {
   page?: number
   size?: number
   city?: string
+  /** 逗号分隔的城市集合：选省份时由前端展开为全省城市 */
+  cities?: string
   keyword?: string
   minPrice?: number
   maxPrice?: number

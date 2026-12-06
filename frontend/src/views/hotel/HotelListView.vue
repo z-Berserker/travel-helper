@@ -7,8 +7,11 @@
 
     <!-- 筛选栏 -->
     <div class="filter-bar">
-      <el-select v-model="city" placeholder="选择城市" clearable filterable style="width: 140px" @change="reload">
-        <el-option v-for="c in cities" :key="c" :label="c" :value="c" />
+      <el-select v-model="city" placeholder="选择省份 / 城市" clearable filterable style="width: 170px" @change="reload">
+        <el-option-group v-for="g in fullRegions" :key="g.province" :label="g.province">
+          <el-option :label="g.province + '（全省）'" :value="g.province" />
+          <el-option v-for="c in g.cities" :key="c" :label="c" :value="c" />
+        </el-option-group>
       </el-select>
       <el-autocomplete
         v-model="keyword"
@@ -102,17 +105,30 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Location } from '@element-plus/icons-vue'
-import { listCities, listHotels, recommend, type Hotel } from '@/api/hotel'
+import { listHotels, recommend, type Hotel } from '@/api/hotel'
+import { FULL_REGIONS, isProvince } from '@/utils/regions-full'
 import { buildCtripUrl } from '@/utils/ctrip'
 
+/** 全国省份-城市数据（酒店下拉分组用） */
+const fullRegions = FULL_REGIONS
+
 const router = useRouter()
-const cities = ref<string[]>([])
 const city = ref('')
 const keyword = ref('')
+
+/** 城市筛选参数：选省份时自动展开为全省城市集合（后端 cities IN 查询） */
+const cityParam = computed(() => {
+  const v = city.value || ''
+  if (!v) return { city: undefined as string | undefined, cities: undefined as string | undefined }
+  if (isProvince(v)) {
+    return { city: undefined as string | undefined, cities: FULL_REGIONS.find(g => g.province === v)?.cities.join(',') || undefined }
+  }
+  return { city: v, cities: undefined as string | undefined }
+})
 const priceRange = ref('')
 const recommendList = ref<Hotel[]>([])
 const pageList = ref<Hotel[]>([])
@@ -124,10 +140,6 @@ const total = ref(0)
 
 function coverUrl(h: Hotel): string {
   return h.coverImageSigned || h.coverImage || ''
-}
-
-async function loadCities() {
-  try { cities.value = (await listCities()).data || [] } catch { /* */ }
 }
 
 async function loadRecommend() {
@@ -148,7 +160,7 @@ async function loadPage() {
   try {
     let minP: number | undefined, maxP: number | undefined
     if (priceRange.value) { const [a, b] = priceRange.value.split('-').map(Number); minP = a; maxP = b }
-    const res = await listHotels({ page: pageNum.value, size: pageSize.value, city: city.value || undefined, keyword: keyword.value || undefined, minPrice: minP, maxPrice: maxP })
+    const res = await listHotels({ page: pageNum.value, size: pageSize.value, city: cityParam.value.city, cities: cityParam.value.cities, keyword: keyword.value || undefined, minPrice: minP, maxPrice: maxP })
     pageList.value = res.data.records || []
     total.value = res.data.total || 0
   } catch { ElMessage.error('加载列表失败') } finally { loadingPage.value = false }
@@ -174,7 +186,7 @@ function goCtrip(h: Hotel) {
 }
 function goDetail(id: number) { router.push(`/hotels/${id}`) }
 
-onMounted(async () => { await loadCities(); reload() })
+onMounted(() => { reload() })
 </script>
 
 <style scoped>
