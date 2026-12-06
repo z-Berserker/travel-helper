@@ -6,6 +6,7 @@
       <el-card class="stat-card"><div class="stat-val">{{ summary.personCount }}</div><div class="stat-label">参与人数</div></el-card>
       <el-card class="stat-card"><div class="stat-val">¥{{ summary.perPerson.toFixed(2) }}</div><div class="stat-label">人均消费</div></el-card>
       <el-card class="stat-card"><div class="stat-val">{{ summary.expenseCount }}</div><div class="stat-label">消费笔数</div></el-card>
+      <el-card class="stat-card stat-action"><el-button type="danger" plain @click="doReset">重置账单</el-button></el-card>
     </div>
 
     <div class="main-row">
@@ -27,11 +28,15 @@
           <template #header>
             <div class="card-header">
               <span class="card-title">📝 消费记录</span>
-              <el-button type="primary" size="small" @click="showAdd = true">+ 记一笔</el-button>
+              <div class="header-actions">
+                <el-button type="danger" size="small" :disabled="!selectedRows.length" @click="doBatchDelete">删除选中({{ selectedRows.length }})</el-button>
+                <el-button type="primary" size="small" @click="showAdd = true">+ 记一笔</el-button>
+              </div>
             </div>
           </template>
-          <el-table :data="expenseList" stripe>
-            <el-table-column prop="payDate" label="日期" width="100" />
+          <el-table :data="expenseList" stripe @selection-change="onSelectionChange">
+            <el-table-column type="selection" width="40" />
+            <el-table-column prop="payDate" label="日期" width="110" show-overflow-tooltip />
             <el-table-column prop="title" label="项目" />
             <el-table-column label="分类" width="80">
               <template #default="{ row }"><el-tag size="small">{{ categoryLabel(row.category) }}</el-tag></template>
@@ -81,6 +86,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showAdd = false">取消</el-button>
+        <el-button @click="resetAddForm">重置</el-button>
         <el-button type="primary" @click="doAdd">记录</el-button>
       </template>
     </el-dialog>
@@ -90,8 +96,8 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick, watch } from 'vue'
 import * as echarts from 'echarts'
-import { ElMessage } from 'element-plus'
-import { addExpense, listExpenses, getSummary, getSettlements, deleteExpense, type Expense, type ExpenseSummary, type Settlement } from '@/api/expense'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { addExpense, listExpenses, getSummary, getSettlements, deleteExpense, resetExpenses, type Expense, type ExpenseSummary, type Settlement } from '@/api/expense'
 
 const props = defineProps<{ tripId?: number }>()
 
@@ -168,6 +174,37 @@ async function doDelete(id: number) {
   await loadData()
 }
 
+const selectedRows = ref<Expense[]>([])
+
+function onSelectionChange(rows: Expense[]) {
+  selectedRows.value = rows
+}
+
+async function doBatchDelete() {
+  if (!selectedRows.value.length) return
+  try {
+    await ElMessageBox.confirm(`确定删除选中的 ${selectedRows.value.length} 条记录？`, '提示', { type: 'warning' })
+  } catch { return }
+  for (const row of selectedRows.value) {
+    await deleteExpense(row.id)
+  }
+  ElMessage.success('已删除选中记录')
+  await loadData()
+}
+
+async function doReset() {
+  try {
+    await ElMessageBox.confirm('确定清空当前行程的全部消费记录？此操作不可恢复。', '重置账单', { type: 'warning' })
+  } catch { return }
+  await resetExpenses(tripId.value)
+  ElMessage.success('账单已重置')
+  await loadData()
+}
+
+function resetAddForm() {
+  addForm.value = { title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: addForm.value.payer, participants: '', note: '', city: '' }
+}
+
 onMounted(() => loadData())
 watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripId; loadData() } })
 </script>
@@ -176,6 +213,8 @@ watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripI
 .expense-page { padding: 0; }
 .stats-row { display: flex; gap: 12px; margin-bottom: 12px; }
 .stat-card { flex: 1; text-align: center; }
+.stat-action { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+.header-actions { display: flex; gap: 8px; }
 .stat-val { font-size: 24px; font-weight: bold; color: #409eff; }
 .stat-label { font-size: 13px; color: #999; margin-top: 4px; }
 .main-row { display: flex; gap: 12px; }

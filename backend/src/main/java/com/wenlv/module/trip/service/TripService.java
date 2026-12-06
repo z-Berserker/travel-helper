@@ -17,15 +17,17 @@ public class TripService {
     private final TripItemMapper itemMapper;
     private final TripVoteMapper voteMapper;
     private final TripChatMapper chatMapper;
+    private final TripReminderService reminderService;
 
     public TripService(TripMapper tripMapper, TripMemberMapper memberMapper,
                        TripItemMapper itemMapper, TripVoteMapper voteMapper,
-                       TripChatMapper chatMapper) {
+                       TripChatMapper chatMapper, TripReminderService reminderService) {
         this.tripMapper = tripMapper;
         this.memberMapper = memberMapper;
         this.itemMapper = itemMapper;
         this.voteMapper = voteMapper;
         this.chatMapper = chatMapper;
+        this.reminderService = reminderService;
     }
 
     /** 创建行程 */
@@ -51,6 +53,8 @@ public class TripService {
             member.setRole("creator");
             memberMapper.insert(member);
         }
+        // 填了出发日期时，自动生成一条出发前 1 天的提醒
+        reminderService.createDefaultStartReminder(trip);
         return trip;
     }
 
@@ -174,6 +178,44 @@ public class TripService {
                 .filter(item -> upCount.getOrDefault(item.getId(), 0L) >= memberCount)
                 .sorted(Comparator.comparing(TripItem::getDay).thenComparing(TripItem::getOrderSeq))
                 .collect(Collectors.toList());
+    }
+
+    /** 删除行程（级联清成员/景点/投票/聊天/提醒） */
+    public void deleteTrip(Long tripId) {
+        LambdaQueryWrapper<TripMember> mw = new LambdaQueryWrapper<>();
+        mw.eq(TripMember::getTripId, tripId);
+        memberMapper.delete(mw);
+
+        LambdaQueryWrapper<TripItem> iw = new LambdaQueryWrapper<>();
+        iw.eq(TripItem::getTripId, tripId);
+        itemMapper.delete(iw);
+
+        LambdaQueryWrapper<TripVote> vw = new LambdaQueryWrapper<>();
+        vw.eq(TripVote::getTripId, tripId);
+        voteMapper.delete(vw);
+
+        LambdaQueryWrapper<TripChat> cw = new LambdaQueryWrapper<>();
+        cw.eq(TripChat::getTripId, tripId);
+        chatMapper.delete(cw);
+
+        reminderService.deleteByTripId(tripId);
+
+        tripMapper.deleteById(tripId);
+    }
+
+    /** 删除候选景点（级联清其投票） */
+    public void deleteItem(Long tripId, Long itemId) {
+        LambdaQueryWrapper<TripVote> vw = new LambdaQueryWrapper<>();
+        vw.eq(TripVote::getItemId, itemId);
+        voteMapper.delete(vw);
+        itemMapper.deleteById(itemId);
+    }
+
+    /** 重置投票：清空某行程的全部投票记录 */
+    public void resetVotes(Long tripId) {
+        LambdaQueryWrapper<TripVote> vw = new LambdaQueryWrapper<>();
+        vw.eq(TripVote::getTripId, tripId);
+        voteMapper.delete(vw);
     }
 
     /** 列出用户参与的行程 */

@@ -32,16 +32,13 @@
               <span class="price">¥{{ hotel.price }}</span>
               <span class="origin" v-if="hotel.originalPrice && hotel.originalPrice > hotel.price">¥{{ hotel.originalPrice }}</span>
             </div>
-            <el-button type="warning" size="large" @click="goMeituan">
-              <el-icon><ShoppingCart /></el-icon> 去美团预订
-            </el-button>
-            <el-button size="large" @click="goWaimai">
-              <el-icon><Food /></el-icon> 周边外卖
+            <el-button type="warning" size="large" @click="goCtrip">
+              <el-icon><ShoppingCart /></el-icon> 携程预订
             </el-button>
           </div>
           <div class="booking-tip">
-            预订在美团完成（本 Demo 仅跳转搜索页，不代下单）；如未自动打开，请允许弹窗或
-            <a :href="meituanUrl" target="_blank" rel="noopener">点此手动打开</a>。
+            预订在携程完成（本 Demo 跳到携程酒店搜索页，不代下单）；如未自动打开，请允许弹窗或
+            <a :href="ctripUrl" target="_blank" rel="noopener">点此手动打开</a>。
           </div>
         </div>
       </div>
@@ -88,8 +85,9 @@
 import { onMounted, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Location, ShoppingCart, Food } from '@element-plus/icons-vue'
+import { Location, ShoppingCart } from '@element-plus/icons-vue'
 import { addReview, getHotelDetail, type Hotel, type HotelPriceCalendar, type HotelReview } from '@/api/hotel'
+import { buildCtripUrl } from '@/utils/ctrip'
 
 const route = useRoute()
 const loading = ref(false)
@@ -99,7 +97,7 @@ const reviews = ref<HotelReview[]>([])
 const reviewForm = ref({ userName: '', rating: 5, content: '' })
 
 const coverUrl = computed(() => hotel.value?.coverImageSigned || hotel.value?.coverImage || '')
-const meituanUrl = computed(() => hotel.value?.meituanUrl || 'https://i.meituan.com/awp/h5/hotel/search/search.html')
+const ctripUrl = computed(() => hotel.value ? buildCtripUrl(hotel.value) : 'https://hotels.ctrip.com/')
 
 async function load() {
   const id = Number(route.params.id)
@@ -119,16 +117,15 @@ function formatWeek(d: string) {
   return '周' + days[new Date(d).getDay()]
 }
 
-function goMeituan() {
-  const url = meituanUrl.value
+function goCtrip() {
+  const url = ctripUrl.value
   const win = window.open(url, '_blank', 'noopener')
   if (!win) {
     ElMessage.warning('弹窗被拦截，请在下方点「点此手动打开」')
   } else {
-    ElMessage.info('已跳转美团搜索页，请在美团完成预订')
+    ElMessage.info('已跳转携程酒店搜索页，请在携程完成预订')
   }
 }
-function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 
 async function submitReview() {
   if (!reviewForm.value.userName.trim() || !reviewForm.value.content.trim()) {

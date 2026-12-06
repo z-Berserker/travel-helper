@@ -63,6 +63,12 @@ const router = createRouter({
           meta: { title: '协作行程' }
         },
         {
+          path: 'reminders',
+          name: 'reminders',
+          component: () => import('@/views/trip/ReminderView.vue'),
+          meta: { title: '行程提醒' }
+        },
+        {
           path: 'expenses',
           name: 'expenses',
           component: () => import('@/views/expense/ExpenseView.vue'),

@@ -122,7 +122,7 @@ def write_sql(path, level, rows, header):
         f.write("VALUES\n")
         for i, row in enumerate(rows):
             name, city, prov, lvl, cat, desc, addr = row
-            vals = "('%s','%s','%s','%s','%s','%s',NULL,0.00,NULL,NULL,NULL,'%s',NULL,NULL,1,NOW(),NOW(),0)" % (
+            vals = "('%s','%s','%s','%s','%s','%s',NULL,0.00,NULL,NULL,NULL,'%s',5.0,0,1,NOW(),NOW(),0)" % (
                 sql_escape(name), sql_escape(city), sql_escape(prov), lvl,
                 sql_escape(cat), sql_escape(desc), sql_escape(addr),
             )

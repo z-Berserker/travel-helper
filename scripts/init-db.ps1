@@ -1,71 +1,161 @@
-﻿$ErrorActionPreference = "Stop"
+﻿<#
+  初始化数据库（可单独使用）
+
+  默认行为：库已存在且有数据 → 跳过，绝不重复灌数据
+  强制重建：加 -Reset（会 DROP 掉 wenlv_tourism / wenlv_user_info）
+
+  用法：
+    powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1
+    powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1 -Reset
+    powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1 -DbPassword 123456
+#>
+param(
+    [switch]$Reset,
+    [string]$DbPassword = ''
+)
+
+$ErrorActionPreference = 'Continue'
+
+# PowerShell 5.x 管道默认用 ANSI 编码，中文 SQL 会变问号，必须设成 UTF-8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $root = Split-Path -Parent $PSScriptRoot
-$mysql = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
-$envFile = Join-Path $PSScriptRoot ".env.local"
+$sqlDir = Join-Path $root 'sql'
+$envFile = Join-Path $PSScriptRoot '.env.local'
 
+# ---------------------------------------------------------------
+# mysql 客户端封装：原生命令写 stderr 时，EAP=Stop 会误抛异常，
+# 因此临时降为 Continue，只用 $LASTEXITCODE 判断
+# ---------------------------------------------------------------
+function Invoke-MySqlQuery {
+    param($Exe, [string[]]$ArgsList, [string]$Query)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & $Exe @ArgsList -N -B -e $Query 2>$null
+        $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prev }
+    $text = ''
+    if ($null -ne $out) { $text = ($out | Out-String).Trim() }
+    return @{ code = $code; out = $text }
+}
+
+function Invoke-MySqlExec {
+    param($Exe, [string[]]$ArgsList, [string]$Query)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Exe @ArgsList -e $Query 2>$null
+        $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prev }
+    return $code
+}
+
+function Invoke-MySqlFile {
+    param($Exe, [string[]]$ArgsList, [string]$Path)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $sqlText = Get-Content -LiteralPath $Path -Encoding UTF8 -Raw
+        $sqlText | & $Exe @ArgsList --default-character-set=utf8mb4
+        $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prev }
+    return $code
+}
+
+# 找 mysql 客户端
+function Find-MySql {
+    $cmd = Get-Command mysql -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    foreach ($base in @('C:\Program Files\MySQL', 'C:\Program Files (x86)\MySQL', 'C:\xampp\mysql', 'C:\wamp64\bin\mysql', 'C:\laragon\bin\mysql')) {
+        if (Test-Path $base) {
+            $hit = Get-ChildItem -Path $base -Recurse -Filter 'mysql.exe' -ErrorAction SilentlyContinue |
+                   Where-Object { $_.FullName -match '\\bin\\mysql\.exe$' } |
+                   Sort-Object FullName -Descending | Select-Object -First 1
+            if ($hit) { return $hit.FullName }
+        }
+    }
+    return $null
+}
+
+# 载入 .env.local
+$envMap = @{}
 if (Test-Path $envFile) {
-    Get-Content $envFile | ForEach-Object {
-        if ($_ -match '^\s*([^#][^=]*)=(.*)$') {
-            [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), "Process")
+    foreach ($line in (Get-Content $envFile -Encoding UTF8)) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+            $v = $Matches[2].Trim().Trim('"').Trim("'")
+            if ($v) { $envMap[$Matches[1]] = $v }
         }
     }
 }
 
-if (-not $env:DB_PASSWORD) {
-    Write-Host "请先在 scripts/.env.local 中配置 DB_PASSWORD" -ForegroundColor Yellow
+$dbPass = $DbPassword
+if (-not $dbPass -and $envMap.ContainsKey('DB_PASSWORD')) { $dbPass = $envMap['DB_PASSWORD'] }
+if (-not $dbPass -and $env:DB_PASSWORD) { $dbPass = $env:DB_PASSWORD }
+if (-not $dbPass -or $dbPass -eq 'your_mysql_password') {
+    $sec = Read-Host '请输入 MySQL root 密码' -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    try { $dbPass = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+if (-not $dbPass) { Write-Host '数据库密码为空，退出' -ForegroundColor Red; exit 1 }
+
+$dbHost = 'localhost'
+if ($envMap.ContainsKey('DB_HOST') -and $envMap['DB_HOST']) { $dbHost = $envMap['DB_HOST'] }
+if ($dbHost -eq 'localhost') { $dbHost = '127.0.0.1' }
+$dbPort = '3306'
+if ($envMap.ContainsKey('DB_PORT') -and $envMap['DB_PORT']) { $dbPort = $envMap['DB_PORT'] }
+$dbUser = 'root'
+if ($envMap.ContainsKey('DB_USERNAME') -and $envMap['DB_USERNAME']) { $dbUser = $envMap['DB_USERNAME'] }
+
+$mysql = Find-MySql
+if (-not $mysql) {
+    Write-Host '未找到 mysql.exe，请把 MySQL 的 bin 目录加入 PATH 后重试' -ForegroundColor Red
+    Write-Host '常见位置：C:\Program Files\MySQL\MySQL Server 8.0\bin' -ForegroundColor Gray
+    exit 1
+}
+Write-Host "mysql 客户端：$mysql" -ForegroundColor DarkGray
+
+$args = @('-h', $dbHost, '-P', $dbPort, '-u', $dbUser, "-p$dbPass")
+
+# 以"库是否存在"判断，不用"表里有没有列"——后者在库存在时会误判
+$schemaProbe = Invoke-MySqlQuery -Exe $mysql -ArgsList $args -Query "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='wenlv_tourism';"
+$hasSchema = ($schemaProbe.code -eq 0 -and $schemaProbe.out -match 'wenlv_tourism')
+
+$hotels = '0'
+if ($hasSchema) {
+    $hp = Invoke-MySqlQuery -Exe $mysql -ArgsList $args -Query 'SELECT COUNT(*) FROM wenlv_tourism.hotel;'
+    if ($hp.code -eq 0) { $hotels = $hp.out }
+}
+
+if ($hasSchema -and $hotels -ne '0' -and -not $Reset) {
+    Write-Host "数据库已初始化（酒店 $hotels 家），跳过。需要重建请加 -Reset" -ForegroundColor Green
+    exit 0
+}
+if ($hasSchema -and $hotels -eq '0' -and -not $Reset) {
+    Write-Host '检测到空库（表在但无数据），为避免重复灌数据已停止。' -ForegroundColor Yellow
+    Write-Host '请加 -Reset 重建：scripts\init-db.ps1 -Reset' -ForegroundColor Yellow
     exit 1
 }
 
-# 修复 PowerShell 5.x 管道编码问题：
-# $OutputEncoding 默认 ASCII，管道传中文给外部程序会丢失成 ?
-# 必须设为 UTF-8，中文才能正确通过管道传给 mysql 客户端
-$OutputEncoding = [System.Text.Encoding]::UTF8
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-
-# SQL 文件执行顺序（按依赖关系排列）
-$files = @(
-    "sql\01_create_user_db.sql",
-    "sql\02_create_tourism_db.sql",
-    "sql\03_hotel_extend.sql",
-    "sql\03_seed_attractions.sql",
-    "sql\04_hotel_enhance.sql",
-    "sql\04_import_5a_attractions.sql",
-    "sql\05_update_5a_covers.sql",
-    "sql\06_backfill_province.sql",
-    "sql\07_real_hotels.sql",
-    "sql\08_meituan_prices.sql",
-    "sql\09_fix_hotel_calendar_reviews.sql",
-    "sql\10_crowd_data.sql",
-    "sql\11_trip_collaboration.sql",
-    "sql\12_expense.sql",
-    "sql\13_import_4a_attractions.sql",
-    "sql\14_import_3a_attractions.sql"
-)
-
-# 先清除含乱码数据的旧库，确保干净重建
-Write-Host "DROP 旧数据库（清除乱码数据）..." -ForegroundColor Yellow
-$dropSql = "DROP DATABASE IF EXISTS `wenlv_tourism`; DROP DATABASE IF EXISTS `wenlv_user_info`;"
-& $mysql -uroot -p$env:DB_PASSWORD --default-character-set=utf8mb4 -e $dropSql 2>$null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "DROP 数据库失败" -ForegroundColor Red
-    exit $LASTEXITCODE
+if ($Reset) {
+    Write-Host 'DROP 旧数据库…' -ForegroundColor Yellow
+    $null = Invoke-MySqlExec -Exe $mysql -ArgsList $args -Query 'DROP DATABASE IF EXISTS `wenlv_tourism`; DROP DATABASE IF EXISTS `wenlv_user_info`;'
 }
 
-foreach ($file in $files) {
-    $path = Join-Path $root $file
-    if (-not (Test-Path $path)) {
-        Write-Host "跳过不存在的文件：$file" -ForegroundColor DarkGray
-        continue
-    }
-    Write-Host "执行 $file" -ForegroundColor Green
-    # 用 Get-Content -Encoding UTF8 读取 + $OutputEncoding=UTF8 管道输出
-    # 确保 SQL 文件中的 UTF-8 中文正确传递给 mysql 客户端
-    Get-Content $path -Encoding UTF8 | & $mysql -uroot -p$env:DB_PASSWORD --default-character-set=utf8mb4 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "执行失败：$file" -ForegroundColor Red
-        exit $LASTEXITCODE
+# 按文件名顺序执行 sql/ 下全部脚本（01 → 15，含携程直达数据）
+$files = Get-ChildItem -Path $sqlDir -Filter '*.sql' | Sort-Object Name
+Write-Host "开始导入 $($files.Count) 个脚本…" -ForegroundColor Cyan
+foreach ($f in $files) {
+    Write-Host "  -> $($f.Name)" -ForegroundColor DarkGray
+    $code = Invoke-MySqlFile -Exe $mysql -ArgsList $args -Path $f.FullName
+    if ($code -ne 0) {
+        Write-Host "执行失败：$($f.Name)" -ForegroundColor Red
+        exit $code
     }
 }
 
-Write-Host "数据库初始化完成" -ForegroundColor Green
+$hp2 = Invoke-MySqlQuery -Exe $mysql -ArgsList $args -Query 'SELECT COUNT(*) FROM wenlv_tourism.hotel;'
+$ap2 = Invoke-MySqlQuery -Exe $mysql -ArgsList $args -Query 'SELECT COUNT(*) FROM wenlv_tourism.attraction;'
+Write-Host "数据库初始化完成：酒店 $($hp2.out) 家、景区 $($ap2.out) 条" -ForegroundColor Green

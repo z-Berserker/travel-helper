@@ -12,18 +12,23 @@ export interface TripItem {
 }
 
 export interface TripVote {
-  id: number; tripId: number; itemId: number; userName: string; voteType: string; comment?: string
+  id?: number; tripId: number; itemId: number; userName: string; voteType: string
+  comment?: string; createTime?: string
 }
 
 export interface TripChat {
-  id: number; tripId: number; userName: string; message: string; createTime: string
+  id: number; tripId: number; userName: string; message: string; createTime?: string
+}
+
+export interface VoteStat {
+  up: number; down: number; voters: string[]
 }
 
 export interface TripDetail {
   trip: Trip
   members: { id: number; userName: string; role: string; joinedTime: string }[]
   items: TripItem[]
-  voteStats: Record<number, { up: number; down: number; voters: string[] }>
+  voteStats: Record<number, VoteStat>
 }
 
 export function createTrip(data: Partial<Trip>) {
@@ -60,4 +65,16 @@ export function getChatHistory(tripId: number) {
 
 export function getConsensus(tripId: number) {
   return request.get<unknown, ApiResult<TripItem[]>>(`/trips/${tripId}/consensus`)
+}
+
+export function deleteTrip(id: number) {
+  return request.delete<unknown, ApiResult<void>>(`/trips/${id}`)
+}
+
+export function deleteItem(tripId: number, itemId: number) {
+  return request.delete<unknown, ApiResult<void>>(`/trips/${tripId}/items/${itemId}`)
+}
+
+export function resetVotes(tripId: number) {
+  return request.delete<unknown, ApiResult<void>>(`/trips/${tripId}/votes`)
 }

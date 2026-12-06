@@ -2,10 +2,7 @@
   <div class="hotel-page">
     <!-- 顶部入口 -->
     <div class="top-bar">
-      <el-button type="warning" @click="goWaimai">
-        <el-icon><ShoppingCart /></el-icon> 美团外卖
-      </el-button>
-      <span class="tip">酒店性价比排行 + 美团预订 + 外卖，一站式觅行云小游服务</span>
+      <span class="tip">酒店性价比排行 + 携程预订，一站式觅行云小游服务</span>
     </div>
 
     <!-- 筛选栏 -->
@@ -59,7 +56,7 @@
                 </span>
               </div>
               <div class="score-box"><span class="score-label">性价比</span><span class="score-val">{{ item.score }}</span></div>
-              <el-button type="warning" size="small" @click.stop="goMeituan(item)">去美团预订</el-button>
+              <el-button type="warning" size="small" @click.stop="goCtrip(item)">携程预订</el-button>
               <el-button size="small" @click.stop="goDetail(item.id)">详情</el-button>
             </div>
           </div>
@@ -95,8 +92,9 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Location, ShoppingCart } from '@element-plus/icons-vue'
+import { Location } from '@element-plus/icons-vue'
 import { listCities, listHotels, recommend, type Hotel } from '@/api/hotel'
+import { buildCtripUrl } from '@/utils/ctrip'
 
 const router = useRouter()
 const cities = ref<string[]>([])
@@ -146,11 +144,10 @@ async function loadPage() {
 function reload() { loadRecommend(); pageNum.value = 1; loadPage() }
 function resetFilter() { city.value = ''; keyword.value = ''; priceRange.value = ''; reload() }
 function rankClass(idx: number) { return idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : '' }
-function goMeituan(h: Hotel) {
-  const url = h.meituanUrl || `https://i.meituan.com/awp/h5/hotel/search/search.html?q=${encodeURIComponent(h.name)}`
+function goCtrip(h: Hotel) {
+  const url = buildCtripUrl(h)
   if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
 }
-function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 function goDetail(id: number) { router.push(`/hotels/${id}`) }
 
 onMounted(async () => { await loadCities(); reload() })

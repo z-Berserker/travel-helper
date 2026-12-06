@@ -18,7 +18,6 @@
           :percentage="current.utilization"
           :color="progressColor"
           :stroke-width="20"
-          :text-inside="true"
           :format="(p: number) => `${p}% 容量`"
         />
         <div class="weather-info" v-if="current.weather">
@@ -98,7 +97,13 @@ function renderHourChart() {
   if (!hourChartRef.value) return
   if (!hourChart) hourChart = echarts.init(hourChartRef.value)
 
-  const colors = { low: '#67c23a', medium: '#e6a23c', high: '#f56c6c', peak: '#f56c6c' }
+  if (!hourData.value.length) {
+    hourChart.clear()
+    hourChart.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } } })
+    return
+  }
+
+  const colors: Record<string, string> = { low: '#67c23a', medium: '#e6a23c', high: '#f56c6c', peak: '#f56c6c' }
   hourChart.setOption({
     tooltip: { trigger: 'axis', formatter: (p: any) => `${p[0].name}:00<br/>人数: ${p[0].value}` },
     xAxis: { type: 'category', data: hourData.value.map(d => d.hour), name: '时' },
@@ -118,6 +123,12 @@ function renderHourChart() {
 function renderTrendChart() {
   if (!trendChartRef.value) return
   if (!trendChart) trendChart = echarts.init(trendChartRef.value)
+
+  if (!trendData.value.length) {
+    trendChart.clear()
+    trendChart.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } } })
+    return
+  }
 
   trendChart.setOption({
     tooltip: { trigger: 'axis' },

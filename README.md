@@ -16,7 +16,7 @@
 | RBAC 角色权限（ADMIN / VISITOR） | 已完成 |
 | 5A 景区数据集（362 条导入，共 386 条） | 已完成 |
 | 4A / 3A 景区数据集（14,524 条导入） | 已完成 |
-| 酒店性价比排行 + 美团预订链接 + AI 对话推荐卡片 | 已完成（高德POI真实数据 255 条） |
+| 酒店性价比排行 + 携程预订链接 + AI 对话推荐卡片 | 已完成（高德POI真实数据 255 条，220 家直达携程详情页） |
 | 华为云 RDS / OBS / DCS / MaaS / LTS 等 | 仅配置占位与接口，不开通资源 |
 | SIS / Moderation / CSS | 接口预留，本地有降级实现 |
 
@@ -47,65 +47,109 @@
 
 景区种子数据 24 条，脚本幂等。
 
-## 五、本地启动
+## 五、部署给其他人（队友 / 评委机）
 
-### 1. 准备本地环境变量
+> 目标：**装 3 个软件 → 双击 1 个脚本 → 打开浏览器**。不需要读代码、不需要手工改配置。
+> 全流程实测：全新克隆 → 一键脚本 → 服务就绪，约 5~8 分钟（首次要下依赖）。
 
-复制 `scripts/.env.local.example` 为 `scripts/.env.local`，填写：
+### 1. 前置软件（只有这三个，装一次）
 
-```
-# 数据库
-DB_USERNAME=root
-DB_PASSWORD=你的密码
-DB_HOST=localhost
+| 软件 | 版本要求 | 下载地址 |
+| --- | --- | --- |
+| JDK | **17 或更高** | <https://adoptium.net/zh-CN/temurin/releases/?version=17> |
+| Node.js | **18+（推荐 20 LTS）** | <https://nodejs.org/zh-cn/download> |
+| MySQL | **8.0** | <https://dev.mysql.com/downloads/mysql/> |
 
-# 高德地图API（免费申请，用于酒店数据抓取）
-# 申请地址: https://lbs.amap.com/ → 控制台 → 应用管理 → 创建Key(Web服务)
-AMAP_KEY=你的高德Web服务Key
+装完确认三个命令都能用：`java -version`、`node -v`、`mysql --version`。
+MySQL 安装时设置的 **root 密码要记住**，第 2 步会问一次。
 
-# 美团旅行助手Token（用于查询真实酒店价格）
-# 配置文件: ~/.config/meituan-travel/config.json (内容: {"key": "your_token"})
-MEITUAN_TOKEN=你的美团Token
+### 2. 拿到代码
 
-# LLM接口（可选，不配置时AI对话自动降级为中文提示）
-LLM_API_KEY=
-LLM_BASE_URL=
+```bash
+git clone https://gitee.com/zuimengmiexin/wenlv-demo.git
 ```
 
-`.env.local` 已被 `.gitignore` 忽略，不会进入版本库。
+也可以网页上 Download ZIP 后解压（ZIP 没有 git 历史，只能看不能提交）。
+**建议路径不含中文和空格**，例如 `D:\wenlv-demo`。
 
-> **队友协作说明**：项目已提供 `.env.local.example` 模板，每位开发者复制为 `.env.local` 后填入自己的密钥即可。密钥不提交到 git，安全且互不影响。
+### 3. 双击一键部署
 
-### 2. 初始化数据库
+Windows 上双击项目根目录的 **`一键本地部署.cmd`**；或者在该目录执行：
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1
+```
+
+脚本会自动完成六件事，中途只需要输入一次 MySQL root 密码：
+
+| 步骤 | 做了什么 |
+| --- | --- |
+| 1 | 检查 JDK / Node 版本，缺了直接告诉你装哪个 |
+| 2 | 生成 `scripts\.env.local` 与 `backend\config\application-local.yml`（后者不入库，避免密钥外泄） |
+| 3 | 建库并导入 `sql\` 下 **全部 16 个脚本**（255 家酒店、5A/4A/3A 景区、携程直达 ID） |
+| 4 | 打包后端 jar；机器上没有 Maven 时**自动下载**一份到 `.tools\maven` |
+| 5 | 启动后端 8080、前端 5173，等 `/api/v1/health` 真返回 `database:UP` |
+| 6 | 打开浏览器 <http://localhost:5173/> |
+
+### 4. 访问
+
+| 入口 | 地址 |
+| --- | --- |
+| 前端 | <http://localhost:5173/> |
+| 后端 | <http://localhost:8080> |
+| 接口文档 | <http://localhost:8080/doc.html> |
+| 默认账号 | `admin / 123456` |
+
+### 5. 密钥与能力对照（**不填也能跑**，只是对应能力降级）
+
+`.env.local` 里的密钥全部可选，脚本不会因为缺 key 报错：
+
+| 变量 | 不填的后果 |
+| --- | --- |
+| `DB_PASSWORD` | **必填**，脚本会问你 |
+| `LLM_API_KEY` / `LLM_BASE_URL` | AI 伴游对话返回中文降级提示，其余功能正常 |
+| `AMAP_KEY` | 批量抓取酒店数据的脚本不可用，前台展示不受影响 |
+| `MEITUAN_TOKEN` | 定时刷新参考价的脚本不可用，前台展示不受影响 |
+| OBS 配置（`.env.cloud.local`） | 图片上传走本地磁盘，不影响体验 |
+
+> **要给队友完整 AI 效果**：把 `LLM_API_KEY` / `LLM_BASE_URL` 私下发给他，让他填进自己的 `.env.local`。
+> **不要**把密钥提交到 git，也别贴在群公告里——Gitee 仓库是公开的。
+
+### 6. 常用参数与停止服务
+
+```powershell
+# 改过后端代码，强制重新打包
+powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1 -Rebuild
+
+# 清空并重建数据库（会丢数据）
+powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1 -ResetDb
+
+# 跳过密码询问（CI / 演示机）
+powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1 -DbPassword 123456
+```
+
+停止服务：双击 `scripts\stop-local.cmd`（只停 8080 / 5173，不动 MySQL）。
+
+### 7. 常见问题
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
+| `未找到 java` | JDK 没装或没进 PATH，重装后**重开终端** |
+| 后端起来又挂，日志报 `Access denied` | MySQL root 密码填错：删掉 `scripts\.env.local` 里的 `DB_PASSWORD` 那行后重跑 |
+| 打包卡在下载依赖 | 网络到 `maven.aliyun.com` 不通；可先设代理，或让对方提供 `.m2` 缓存 |
+| 5173 打不开 | 端口占用：`scripts\stop-local.cmd` 后重跑；或手工 `cd frontend && npm run dev` 看报错 |
+| 页面能开但没数据 | 数据库没导入：`-ResetDb` 重跑（会清库） |
+| 地图空白 | `frontend/index.html` 里的百度地图 Key 需自己的域名白名单，浏览器控制台会有提示 |
+
+### 8. 手工部署（不用脚本时）
+
+```powershell
+copy scripts\.env.local.example scripts\.env.local   # 填 DB_PASSWORD
 powershell -ExecutionPolicy Bypass -File scripts\init-db.ps1
-```
-
-### 3. 构建并启动后端
-
-```powershell
-cd backend
-$env:JAVA_HOME="你的 JDK 17 安装目录"
-mvn -s maven-settings.xml -DskipTests package
-cd ..
+cd backend; mvn -s maven-settings.xml -DskipTests package; cd ..
 powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
+cd frontend; npm install --registry=https://registry.npmmirror.com; npm run dev
 ```
-
-后端地址：<http://localhost:8080>
-接口文档：<http://localhost:8080/doc.html>
-
-### 4. 启动前端
-
-```powershell
-cd frontend
-npm install --registry=https://registry.npmmirror.com
-npm run dev
-```
-
-前端地址：<http://localhost:5173>
-
-默认账号：`admin / 123456`（首次登录会提示修改密码）。
 
 ## 六、Docker 一键部署（推荐）
 
@@ -120,12 +164,15 @@ npm run dev
 ### 2. 一键启动
 
 ```powershell
-# 设置数据库密码（只需一次）
-$env:DB_PASSWORD="123456"
+# 首次：把数据库密码写进 docker\.env（只需一次，文件已被 gitignore）
+"DB_PASSWORD=123456" | Out-File -Encoding ascii docker\.env
 
 # 一键构建并启动 MySQL + 后端 + 前端
 docker compose -f docker/docker-compose.yml up --build -d
 ```
+
+> 第一次会拉取 4 个镜像（mysql / maven / jre / node / nginx），按网速 5~15 分钟。
+> 国内网络慢可先给 Docker Desktop 配镜像加速器。
 
 ### 3. 访问
 
@@ -140,10 +187,10 @@ docker compose -f docker/docker-compose.yml up --build -d
 
 ### 4. 自动初始化说明
 
-MySQL 容器**首次启动**会自动执行 `sql/` 目录下全部 SQL 文件（按文件名字母顺序）：
+MySQL 容器**首次启动**会自动执行 `sql/` 目录下全部 SQL 文件（按文件名字母顺序，共 16 个）：
 - `01_create_user_db.sql` → 建用户库
 - `02_create_tourism_db.sql` → 建文旅库
-- `03_hotel_extend.sql` → 酒店种子数据
+- `03_hotel_extend.sql` → 酒店表扩展
 - `03_seed_attractions.sql` → 景区种子数据
 - `04_hotel_enhance.sql` → 酒店增强（设施/价格日历/评论）
 - `04_import_5a_attractions.sql` → 5A 景区导入
@@ -151,11 +198,15 @@ MySQL 容器**首次启动**会自动执行 `sql/` 目录下全部 SQL 文件（
 - `06_backfill_province.sql` → 回填省份
 - `07_real_hotels.sql` → **高德POI 真实酒店数据 255 条**
 - `08_meituan_prices.sql` → 52 条酒店真实价格回填
-- `09_fix_hotel_calendar_reviews.sql` → **修复 07 号脚本 TRUNCATE 后价格日历/评论变孤儿数据的问题，为 255 家酒店补齐未来 30 天日历与示例评论**
+- `09_fix_hotel_calendar_reviews.sql` → 为 255 家酒店补齐未来 30 天日历与示例评论
+- `10_crowd_data.sql` → 人流/热度数据
+- `11_trip_collaboration.sql` → 行程协同表
+- `12_expense.sql` → 记账表
 - `13_import_4a_attractions.sql` → **4A 景区导入 5,089 条**
 - `14_import_3a_attractions.sql` → **3A 景区导入 9,435 条**
+- `15_ctrip_hotels.sql` → **220 家酒店携程 ID / 直达详情页链接**
 
-无需手动导入，容器启动即就绪。
+无需手动导入，容器启动即就绪。后端容器会等 MySQL 健康检查通过后才启动，避免首次连接失败。
 
 > 已运行的本地库若未执行过 `09_fix_hotel_calendar_reviews.sql`，无需手动导库：后端在打开酒店详情时会按需自动生成日历并落库；也可手动执行该脚本一次性补齐全部酒店。
 
@@ -230,7 +281,7 @@ llm:
 - 未配置 LLM key，AI 仅返回降级提示。
 - OBS、Redis、CSS、Moderation、SIS 为接口与占位实现，未接真实云服务。
 - 地图未接入，景区坐标仅作为数据字段展示。
-- 酒店已实现性价比排行 + 美团预订链接 + AI 对话推荐卡片；酒店数据为**高德地图POI真实数据**（255 条，17 个城市），通过 `scripts/fetch_real_hotels.py` 从高德开放平台抓取，链接为美团搜索深链（合法合规，不爬美团）；餐厅、门票、攻略仅建表与预留，未做业务闭环。
+- 酒店已实现性价比排行 + 携程预订链接 + AI 对话推荐卡片；酒店数据为**高德地图POI真实数据**（255 条，17 个城市），通过 `scripts/fetch_real_hotels.py` 从高德开放平台抓取，预订链接为携程 H5 搜索深链并预填酒店名（合法合规，不爬携程/美团）；价格由美团开放平台个人 Token 每日刷新（见 `docs/11`）；餐厅、门票、攻略仅建表与预留，未做业务闭环。
 - 本期为单机 Demo，未实现多租户、审计报表与压测。
 
 ## 十一、安全说明
