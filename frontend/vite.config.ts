@@ -10,6 +10,8 @@ export default defineConfig({
     }
   },
   server: {
+    // 监听 0.0.0.0，同一局域网的其它电脑可通过「http://本机局域网IP:5173」访问
+    host: true,
     port: 5173,
     proxy: {
       '/api': {

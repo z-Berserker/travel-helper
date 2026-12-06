@@ -48,14 +48,20 @@
           </div>
         </div>
 
-        <h2 class="my-routes-title">我的线路</h2>
+        <div class="my-routes-head">
+          <h2 class="my-routes-title">我的线路</h2>
+          <button class="join-btn" @click="joinByCodePrompt">＋ 加入好友行程</button>
+        </div>
         <div class="my-routes">
           <div v-for="t in myTripList" :key="t.id" class="route-item" @click="loadTrip(t)">
             <div class="route-info">
               <div class="route-name">{{ t.title }}</div>
               <div class="route-meta">{{ t.city || '未定' }} · {{ statusLabel(t.status) }}</div>
             </div>
-            <button class="route-del" @click.stop="doDeleteTrip(t.id)">删除</button>
+            <div class="route-actions">
+              <button class="route-share" @click.stop="openShare(t)">🔗 分享</button>
+              <button class="route-del" @click.stop="doDeleteTrip(t.id)">删除</button>
+            </div>
           </div>
           <div v-if="!myTripList.length" class="empty-routes">
             <div class="empty-illu">🗺️</div>
@@ -76,12 +82,15 @@
     </template>
 
     <!-- ========== 生成态：三栏 ========== -->
-    <template v-else>
+    <template v-else-if="phase === 'result'">
       <div class="gen-left">
         <div class="ai-panel-head">✨ AI助手</div>
         <div class="ai-messages" ref="msgBox">
           <div v-for="(msg, i) in aiMessages" :key="i" class="ai-msg" :class="msg.role">
-            <div class="ai-bubble">{{ msg.content }}</div>
+            <div class="ai-bubble">
+              <MarkdownView v-if="msg.role === 'assistant'" :text="msg.content" />
+              <template v-else>{{ msg.content }}</template>
+            </div>
           </div>
           <div v-if="planning" class="ai-msg assistant"><div class="ai-bubble loading">●●●</div></div>
         </div>
@@ -102,17 +111,41 @@
         </div>
         <div class="day-cards">
           <template v-if="activeDay === 0">
-            <div v-for="(card, i) in dayCards" :key="i" class="day-card" :style="{ borderLeftColor: cardColor(i) }" @click="openDayDetail(i)">
-              <div class="day-card-title">第{{ i + 1 }}天</div>
-              <div class="day-card-body">{{ card.summary }}</div>
+            <div v-if="itinerary.lead.length" class="trip-overview">
+              <div class="ov-head">行程概览</div>
+              <p v-for="(p, i) in itinerary.lead" :key="i" class="ov-text">{{ p }}</p>
             </div>
+
+            <div
+              v-for="(card, i) in dayCards"
+              :key="i"
+              class="day-card"
+              :style="{ borderLeftColor: cardColor(i) }"
+              @click="openDayDetail(i)"
+            >
+              <div class="day-card-head">
+                <span class="day-card-title">第{{ i + 1 }}天</span>
+                <span v-if="card.title" class="day-card-sub">{{ card.title }}</span>
+              </div>
+              <div class="day-card-body">{{ card.summary || '暂无内容' }}</div>
+              <div v-if="card.items.length" class="day-card-tags">
+                <span v-for="(it, j) in card.items" :key="j" class="day-tag">{{ it.label }}</span>
+              </div>
+            </div>
+
             <div v-if="!dayCards.length" class="cards-skeleton">
               <div v-for="i in 3" :key="i" class="skeleton-card" />
             </div>
+
+            <div v-if="itinerary.tail.length" class="trip-overview tail">
+              <div class="ov-head">费用与提示</div>
+              <p v-for="(p, i) in itinerary.tail" :key="i" class="ov-text">{{ p }}</p>
+            </div>
           </template>
+
           <div v-else class="day-detail" :style="{ borderLeftColor: cardColor(activeDay - 1) }">
-            <div class="day-card-title">第{{ activeDay }}天</div>
-            <pre class="day-card-pre">{{ dayCards[activeDay - 1]?.detail || dayCards[activeDay - 1]?.summary || '暂无内容' }}</pre>
+            <div class="day-detail-head">第{{ activeDay }}天</div>
+            <DayDetail :day="currentDay" />
           </div>
         </div>
         <div class="gen-actions">
@@ -125,32 +158,45 @@
         <BaiduMap :markers="genMarkers" :show-polyline="true" :zoom="6" />
       </div>
     </template>
+    <!-- ========== 协作编辑态 ========== -->
+    <TripCollab
+      v-else-if="phase === 'collab' && activeTrip"
+      :trip="activeTrip!"
+      :user-name="userName"
+      @back="backToConfig"
+      @share="openShare(activeTrip)"
+    />
 
     <el-dialog v-model="detailVisible" :title="`第${detailDay}天 · 行程介绍`" width="640px" class="day-dialog" append-to-body>
-      <div class="day-dialog-body">
-        <div v-for="(seg, i) in detailSegments" :key="i" class="seg-block" :class="{ intro: seg.label === '概览' }">
-          <div v-if="seg.label && seg.label !== '概览'" class="seg-label">{{ seg.label }}</div>
-          <div class="seg-text">{{ seg.text }}</div>
-        </div>
-      </div>
+      <DayDetail :day="detailDayData" />
     </el-dialog>
+
+    <ShareDialog v-model:visible="shareVisible" :trip="shareTrip" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { createTrip, myTrips, deleteTrip, type Trip } from '@/api/trip'
+import { createTrip, myTrips, deleteTrip, joinTrip, addItem, type Trip } from '@/api/trip'
 import { chatStream } from '@/api/ai'
 import BaiduMap, { type MapMarker, type PhotoMarker } from '@/components/trip/BaiduMap.vue'
 import CulturePopup from '@/components/trip/CulturePopup.vue'
+import ShareDialog from '@/components/trip/ShareDialog.vue'
+import TripCollab from '@/components/trip/TripCollab.vue'
+import MarkdownView from '@/components/common/MarkdownView.vue'
+import DayDetail from '@/components/trip/DayDetail.vue'
+import { parseItinerary, type Itinerary } from '@/utils/markdown'
 import { pageAttractions, type Attraction } from '@/api/attraction'
 
 const userName = ref(localStorage.getItem('wenlv_user') ? JSON.parse(localStorage.getItem('wenlv_user')!).nickname || '匿名用户' : '匿名用户')
 const statusLabels: Record<string, string> = { planning: '规划中', ongoing: '进行中', finished: '已结束', cancelled: '已取消' }
 function statusLabel(s: string) { return statusLabels[s] || s }
 
-const phase = ref<'config' | 'result'>('config')
+const phase = ref<'config' | 'result' | 'collab'>('config')
+const route = useRoute()
+const router = useRouter()
 
 // ---- 配置态 ----
 const fromCities = ref<string[]>(['广州'])
@@ -174,31 +220,24 @@ const aiMessages = ref<AiMsg[]>([])
 const aiInput = ref('')
 const planning = ref(false)
 const activeDay = ref(0)
-interface DayCard { summary: string; detail: string }
-const dayCards = ref<DayCard[]>([])
+/** AI 原文解析后的结构化行程：开头叙述 + 按天条目 + 收尾汇总 */
+const itinerary = ref<Itinerary>({ lead: [], days: [], tail: [] })
+/** 展示用天数卡片（受用户填写的天数上限约束） */
+const dayCards = computed(() => itinerary.value.days.slice(0, days.value))
+/** 当前查看的那一天 */
+const currentDay = computed(() => (activeDay.value > 0 ? dayCards.value[activeDay.value - 1] || null : null))
 const msgBox = ref<HTMLElement>()
 
-// ---- 天数介绍弹窗（点击卡片展示分段详情） ----
+// ---- 天数介绍弹窗 ----
 const detailDay = ref(0)
 const detailVisible = ref(false)
-function openDayDetail(i: number) { detailDay.value = i + 1; detailVisible.value = true }
-const detailSegments = computed(() => {
-  const detail = dayCards.value[detailDay.value - 1]?.detail || ''
-  if (!detail) return []
-  const segs: { label: string; text: string }[] = []
-  const titleMatch = detail.match(/^第\s*\d+\s*天[：:]\s*(.+)$/m)
-  if (titleMatch) segs.push({ label: '概览', text: titleMatch[1].trim() })
-  const kw = '景点|餐饮|交通|费用|提示|住宿|游玩|行程|上午|下午|傍晚|晚上|午餐|晚餐'
-  const parts = detail.split(new RegExp('[-•]\\s*(' + kw + ')[：:]'))
-  for (let i = 1; i < parts.length; i += 2) {
-    const label = parts[i] || ''
-    const rest = parts[i + 1] || ''
-    const text = rest.split(new RegExp('[-•]\\s*(' + kw + ')[：:]'))[0].trim()
-    if (text) segs.push({ label, text })
-  }
-  if (!segs.length) segs.push({ label: '详情', text: detail })
-  return segs
-})
+const detailDayData = computed<Itinerary['days'][number] | null>(
+  () => dayCards.value[detailDay.value - 1] || null,
+)
+function openDayDetail(i: number) {
+  detailDay.value = i + 1
+  detailVisible.value = true
+}
 
 const genMarkers = computed<MapMarker[]>(() => {
   const arr: MapMarker[] = []
@@ -222,19 +261,12 @@ async function aiPlan() {
       const last = aiMessages.value[aiMessages.value.length - 1]
       if (last && last.role === 'assistant') last.content = fullText
       else aiMessages.value.push({ role: 'assistant', content: fullText })
-      dayCards.value = parseDays(fullText).slice(0, days.value)
+      itinerary.value = parseItinerary(fullText)
       nextTick(() => { if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight })
     },
-    onDone: () => { planning.value = false; dayCards.value = parseDays(fullText).slice(0, days.value) },
+    onDone: () => { planning.value = false; itinerary.value = parseItinerary(fullText) },
     onError: () => { planning.value = false; ElMessage.error('AI规划失败，请重试') }
   })
-}
-
-/** 按"第X天"分割AI返回文本为天数卡片 */
-function parseDays(text: string): DayCard[] {
-  const parts = text.split(/第\s*[一二三四五六七八九十\d]+\s*天/).filter((s) => s.trim())
-  if (parts.length <= 1) return [{ summary: text.slice(0, 80), detail: text }]
-  return parts.map((p, i) => ({ summary: p.trim().slice(0, 60), detail: `第${i + 1}天` + p.trim() }))
 }
 
 async function aiAsk() {
@@ -257,14 +289,57 @@ async function aiAsk() {
   })
 }
 
-// ---- 我的线路 ----
+// ---- 我的线路 / 协作 ----
 const myTripList = ref<Trip[]>([])
 const saving = ref(false)
+const activeTrip = ref<Trip | null>(null)
+const shareVisible = ref(false)
+const shareTrip = ref<Trip | null>(null)
 
 async function loadMyTrips() { const res = await myTrips(userName.value); myTripList.value = res.data || [] }
 
+/** 点击我的线路 → 进入协作编辑视图 */
 async function loadTrip(t: Trip) {
-  ElMessage.info(`加载「${t.title}」（已有行程详情展示待扩展）`)
+  activeTrip.value = t
+  phase.value = 'collab'
+}
+
+/** 打开分享弹窗 */
+function openShare(t: Trip | null) {
+  if (!t) return
+  shareTrip.value = t
+  shareVisible.value = true
+}
+
+/** 从协作视图返回配置态并刷新我的线路 */
+function backToConfig() {
+  phase.value = 'config'
+  loadMyTrips()
+}
+
+/** 通过分享码加入好友行程，并进入协作视图 */
+async function joinByShareCode(code: string) {
+  const trimmed = code.trim().toUpperCase()
+  if (!trimmed) { ElMessage.warning('请输入分享码'); return }
+  try {
+    const res = await joinTrip(trimmed, userName.value)
+    ElMessage.success(`已加入「${res.data.title}」，可以一起编辑啦~`)
+    await loadMyTrips()
+    activeTrip.value = res.data
+    phase.value = 'collab'
+  } catch { /* 拦截器已提示（分享码无效等） */ }
+}
+
+/** 手动输入分享码加入 */
+async function joinByCodePrompt() {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入好友分享的行程分享码', '加入好友行程', {
+      confirmButtonText: '加入',
+      cancelButtonText: '取消',
+      inputPlaceholder: '例如：A1B2C3D4'
+    })
+    if (value) await joinByShareCode(value as string)
+  } catch { /* 用户取消 */ }
 }
 
 async function manualCreate() {
@@ -280,14 +355,30 @@ async function saveTrip() {
   if (!dayCards.value.length) { ElMessage.warning('暂无行程内容可保存'); return }
   saving.value = true
   try {
-    await createTrip({
+    const trip = (await createTrip({
       title: `${toPlaces.value.join('+')}${days.value}日AI线路`,
       city: toPlaces.value[0],
       creatorName: userName.value,
       creatorId: 0,
       description: dayCards.value.map((c, i) => `第${i + 1}天: ${c.summary}`).join('\n')
-    })
-    ElMessage.success('已保存到我的线路')
+    })).data
+    // 将每天的安排写入协作项目，供成员后续增删候选景点
+    for (let i = 0; i < dayCards.value.length; i++) {
+      const card = dayCards.value[i]
+      const name = (card.summary || `第${i + 1}天安排`).trim().slice(0, 40) || `第${i + 1}天安排`
+      await addItem(trip.id, {
+        name,
+        city: toPlaces.value[0],
+        day: i + 1,
+        orderSeq: i,
+        category: 'day',
+        proposedBy: userName.value
+      })
+    }
+    ElMessage.success('已保存，邀请好友一起编辑吧~')
+    activeTrip.value = trip
+    shareTrip.value = trip
+    shareVisible.value = true
     await loadMyTrips()
   } catch { ElMessage.error('保存失败') } finally { saving.value = false }
 }
@@ -299,9 +390,16 @@ async function doDeleteTrip(id: number) {
   await loadMyTrips()
 }
 
-onMounted(() => {
+onMounted(async () => {
   loadMyTrips()
   loadAttractions()
+  // 通过分享链接进入：/trips?join=分享码
+  const joinCode = route.query.join
+  if (typeof joinCode === 'string' && joinCode.trim()) {
+    await joinByShareCode(joinCode)
+    // 清理地址栏上的 join 参数，避免刷新重复加入
+    router.replace({ path: '/trips' })
+  }
 })
 
 // ---- 景点图片标记（地图上知名景点照片，点击展示文化背景） ----
@@ -378,13 +476,19 @@ function addPhotoToDest(p: PhotoMarker) {
 .btn-primary { height: 40px; border: none; border-radius: 8px; padding: 0 20px; background: linear-gradient(135deg, #7b5cf6, #5240e8); color: #fff; cursor: pointer; font-size: 14px; }
 .btn-primary:hover { opacity: 0.92; }
 .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-.my-routes-title { font-size: 18px; font-weight: 600; margin: 40px 0 16px; color: #1f2329; }
+.my-routes-head { display: flex; align-items: center; justify-content: space-between; margin: 40px 0 16px; }
+.my-routes-title { font-size: 18px; font-weight: 600; color: #1f2329; margin: 0; }
+.join-btn { height: 32px; border: 1px solid #287dfa; background: #fff; color: #287dfa; border-radius: 8px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+.join-btn:hover { background: #f0f6ff; }
 .my-routes { display: flex; flex-direction: column; gap: 8px; }
 .route-item { display: flex; align-items: center; justify-content: space-between; background: #fff; border-radius: 8px; padding: 12px 16px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
 .route-item:hover { background: #f0f6ff; }
 .route-info { flex: 1; }
 .route-name { font-weight: 500; color: #1f2329; }
 .route-meta { font-size: 12px; color: #86909c; margin-top: 2px; }
+.route-actions { display: flex; align-items: center; gap: 10px; }
+.route-share { border: none; background: transparent; color: #287dfa; cursor: pointer; font-size: 12px; }
+.route-share:hover { text-decoration: underline; }
 .route-del { border: none; background: transparent; color: #f56c6c; cursor: pointer; font-size: 12px; }
 .empty-routes { text-align: center; padding: 40px 0; color: #86909c; }
 .empty-illu { font-size: 48px; margin-bottom: 12px; }
@@ -399,8 +503,8 @@ function addPhotoToDest(p: PhotoMarker) {
 .ai-panel-head { padding: 16px; font-weight: 600; border-bottom: 1px solid #f0f0f0; }
 .ai-messages { flex: 1; overflow-y: auto; padding: 16px; }
 .ai-msg { margin-bottom: 12px; }
-.ai-msg.user .ai-bubble { background: #edf2fa; color: #1f2329; }
-.ai-msg.assistant .ai-bubble { background: #f7f8fa; color: #1f2329; white-space: pre-wrap; }
+.ai-msg.user .ai-bubble { background: #edf2fa; color: #1f2329; white-space: pre-wrap; }
+.ai-msg.assistant .ai-bubble { background: #f7f8fa; color: #1f2329; padding: 12px 14px; }
 .ai-bubble { border-radius: 12px; padding: 12px 16px; max-width: 100%; word-break: break-word; }
 .ai-bubble.loading { color: #287dfa; letter-spacing: 4px; }
 .ai-input-bar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #f0f0f0; }
@@ -416,10 +520,21 @@ function addPhotoToDest(p: PhotoMarker) {
 .pill.muted { color: #c0c4cc; }
 .day-cards { flex: 1; overflow-y: auto; padding: 16px; }
 .day-card { border-left: 4px solid #287dfa; background: #fff; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
-.day-card-title { font-weight: 600; color: #1f2329; margin-bottom: 8px; }
+.day-card-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.day-card-title { font-weight: 600; color: #1f2329; flex-shrink: 0; }
+.day-card-sub { font-size: 12.5px; color: #287dfa; font-weight: 500; }
 .day-card-body { font-size: 13px; color: #4e5969; line-height: 1.6; }
+.day-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.day-tag { font-size: 11px; color: #6b7785; background: #f3f5f9; border-radius: 4px; padding: 2px 7px; }
 .day-detail { border-left: 4px solid #287dfa; background: #fff; border-radius: 8px; padding: 16px; }
-.day-card-pre { font-size: 13px; color: #4e5969; line-height: 1.7; white-space: pre-wrap; font-family: inherit; margin: 0; }
+.day-detail-head { font-weight: 600; color: #1f2329; margin-bottom: 10px; }
+
+/* ---- 总览简介 / 费用汇总 ---- */
+.trip-overview { background: #f6f8fc; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.trip-overview.tail { background: #fffbf0; margin-top: 4px; margin-bottom: 0; }
+.ov-head { font-size: 12px; font-weight: 600; color: #86909c; letter-spacing: 0.5px; margin-bottom: 6px; }
+.ov-text { margin: 0 0 6px; font-size: 13px; line-height: 1.65; color: #4e5969; }
+.ov-text:last-child { margin-bottom: 0; }
 .cards-skeleton { display: flex; flex-direction: column; gap: 16px; }
 .skeleton-card { height: 80px; background: linear-gradient(90deg, #f0f0f0, #e8e8e8, #f0f0f0); border-radius: 8px; animation: sk 1.4s infinite; }
 @keyframes sk { 0% { background-position: 0 0; } 100% { background-position: 200px 0; } }
@@ -429,10 +544,5 @@ function addPhotoToDest(p: PhotoMarker) {
 /* ---- 天数介绍弹窗 ---- */
 .day-card { cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
 .day-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-.day-dialog :deep(.el-dialog__body) { padding: 16px 24px; }
-.day-dialog-body { max-height: 60vh; overflow-y: auto; }
-.seg-block { background: #f7f8fa; border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
-.seg-block.intro { background: linear-gradient(135deg, #e8f1ff, #f0f6ff); }
-.seg-label { font-weight: 600; color: #287dfa; font-size: 13px; margin-bottom: 6px; }
-.seg-text { font-size: 13px; color: #4e5969; line-height: 1.7; white-space: pre-wrap; }
+.day-dialog :deep(.el-dialog__body) { padding: 16px 24px; max-height: 66vh; overflow-y: auto; }
 </style>
