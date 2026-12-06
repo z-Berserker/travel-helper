@@ -76,8 +76,11 @@
         <el-form-item label="金额"><el-input-number v-model="addForm.amount" :min="0" :precision="2" /></el-form-item>
         <el-form-item label="日期"><el-date-picker v-model="addForm.payDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
         <el-form-item label="城市">
-          <el-select v-model="addForm.city" filterable placeholder="选择城市" style="width:100%">
-            <el-option v-for="c in cityOptions" :key="c" :label="c" :value="c" />
+          <el-select v-model="addForm.city" filterable placeholder="选择省份 / 城市" style="width:100%">
+            <el-option-group v-for="g in fullRegions" :key="g.province" :label="g.province">
+              <el-option :label="g.province + '（全省）'" :value="g.province" />
+              <el-option v-for="c in g.cities" :key="c" :label="c" :value="c" />
+            </el-option-group>
           </el-select>
         </el-form-item>
         <el-form-item label="付款人"><el-input v-model="addForm.payer" /></el-form-item>
@@ -98,6 +101,7 @@ import { ref, onMounted, nextTick, watch } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { addExpense, listExpenses, getSummary, getSettlements, deleteExpense, resetExpenses, type Expense, type ExpenseSummary, type Settlement } from '@/api/expense'
+import { FULL_REGIONS } from '@/utils/regions-full'
 
 const props = defineProps<{ tripId?: number }>()
 
@@ -110,7 +114,8 @@ const tripId = ref(props.tripId || 1)
 const addForm = ref({ title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: '', participants: '', note: '', city: '' })
 
 // 城市下拉选项
-const cityOptions = ['北京', '上海', '广州', '深圳', '杭州', '南京', '苏州', '成都', '重庆', '西安', '昆明', '厦门', '青岛', '三亚', '丽江', '大理', '桂林']
+// 全国省份-城市数据集：省份可选「全省」，城市按省分组，filterable 输入即筛选
+const fullRegions = FULL_REGIONS
 
 const pieChartRef = ref<HTMLElement>()
 const barChartRef = ref<HTMLElement>()

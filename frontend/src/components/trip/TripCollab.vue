@@ -49,7 +49,10 @@
               </div>
               <select v-model="newItem.city" class="add-input small">
                 <option value="">城市（选填）</option>
-                <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
+                <optgroup v-for="g in cityGroups" :key="g.province" :label="g.province">
+                  <option :value="g.province">{{ g.province }}（全省）</option>
+                  <option v-for="c in g.cities" :key="c" :value="c">{{ c }}</option>
+                </optgroup>
               </select>
               <div class="day-select">
                 <span class="day-label">第</span>
@@ -185,9 +188,10 @@ import {
 } from '@/api/trip'
 import BaiduMap, { type PhotoMarker } from '@/components/trip/BaiduMap.vue'
 import CulturePopup from '@/components/trip/CulturePopup.vue'
-import { pageAttractions, getRegions, type Attraction } from '@/api/attraction'
+import { pageAttractions, type Attraction } from '@/api/attraction'
 import { chatStream } from '@/api/ai'
 import MarkdownView from '@/components/common/MarkdownView.vue'
+import { FULL_REGIONS, ALL_PLACE_NAMES, ALL_PROVINCES } from '@/utils/regions-full'
 
 const props = defineProps<{
   trip: Trip
@@ -221,18 +225,10 @@ const adding = ref(false)
 
 const newItem = ref<{ name: string; city: string; day: number }>({ name: '', city: '', day: 1 })
 
-// ---- 城市下拉选项 ----
-const cityOptions = ref<string[]>([])
-async function loadCities() {
-  try {
-    const res = await getRegions()
-    const set = new Set<string>()
-    ;(res.data || []).forEach((r) => (r.cities || []).forEach((c) => { if (c) set.add(c) }))
-    cityOptions.value = Array.from(set).sort((a, b) => a.localeCompare(b, 'zh'))
-  } catch {
-    cityOptions.value = ['广州', '北京', '上海', '深圳', '杭州', '成都', '重庆', '西安', '长沙', '三亚', '厦门', '桂林', '丽江', '大理', '苏州', '南京', '武汉', '青岛', '昆明', '香港']
-  }
-}
+// ---- 城市下拉选项：全国省份-城市静态数据集（省份可选“全省”） ----
+const cityGroups = FULL_REGIONS
+const cityNames = ALL_PLACE_NAMES
+const cityNameSet = new Set(cityNames)
 
 // ---- 地点输入下拉补齐（城市前缀 + 景点关键字搜索） ----
 const nameSuggOpen = ref(false)
@@ -244,7 +240,7 @@ watch(() => newItem.value.name, (kw) => {
   nameSuggTimer = setTimeout(async () => {
     const k = (kw || '').trim()
     if (!k) { nameSuggs.value = []; return }
-    const cityHits = cityOptions.value.filter((c) => c.includes(k)).slice(0, 3).map((c) => ({ label: c, sub: '城市' }))
+    const cityHits = ALL_PLACE_NAMES.filter((c) => c.includes(k)).slice(0, 3).map((c) => ({ label: c, sub: ALL_PROVINCES.includes(c) ? '省份' : '城市' }))
     try {
       const res = await pageAttractions({ page: 1, size: 6, keyword: k })
       const ats = (res.data?.records || []).map((a) => ({ label: a.name, sub: a.city }))
@@ -259,7 +255,7 @@ function pickNameSugg(s: { label: string; sub?: string }) {
   newItem.value.name = s.label
   // 选中景点时自动带上其所属城市；选城市则直接填入城市下拉
   if (s.sub === '城市') newItem.value.city = s.label
-  else if (s.sub && cityOptions.value.includes(s.sub)) newItem.value.city = s.sub
+  else if (s.sub && cityNameSet.has(s.sub)) newItem.value.city = s.sub
   nameSuggOpen.value = false
 }
 function blurNameSugg() {
@@ -337,8 +333,8 @@ async function addSpotToTrip(p: PhotoMarker) {
   } catch { /* 拦截器已提示 */ }
 }
 
-/** 地图选点弹窗里可点选的城市名单（来自景区库省-市数据） */
-const pickerCityList = computed(() => cityOptions.value)
+/** 地图选点弹窗里可点选的城市名单（全国省份+城市静态数据） */
+const pickerCityList = computed(() => cityNames)
 
 /** 点击城市名 → 直接把该城市作为候选安排加入对应天数 */
 async function onPickCity(name: string) {
@@ -584,7 +580,6 @@ async function doAiSend() {
 
 onMounted(() => {
   reload()
-  loadCities()
   startPolling()
 })
 onUnmounted(stopPolling)

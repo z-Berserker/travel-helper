@@ -288,7 +288,8 @@ import TripCollab from '@/components/trip/TripCollab.vue'
 import MarkdownView from '@/components/common/MarkdownView.vue'
 import DayDetail from '@/components/trip/DayDetail.vue'
 import { parseItinerary, type Itinerary, type ItineraryDay } from '@/utils/markdown'
-import { pageAttractions, getRegions, type Attraction, type Region } from '@/api/attraction'
+import { pageAttractions, type Attraction } from '@/api/attraction'
+import { FULL_REGIONS } from '@/utils/regions-full'
 
 const auth = useAuthStore()
 /** 协作身份（响应式）：昵称为空回退账号名；切换账号/角色后自动更新，避免 keep-alive 缓存旧身份 */
@@ -374,7 +375,8 @@ function commitInputs() {
 
 // ---- 目的地/出发地 关键字下拉补齐（省份-市区 + 景点搜索） ----
 interface Sugg { label: string; type: '省' | '市' | '景点'; sub?: string }
-const regionList = ref<Region[]>([])
+/** 省份-城市数据：全国静态数据集（覆盖全部省市，不依赖接口） */
+const regionList = FULL_REGIONS
 const fromSuggOpen = ref(false)
 const toSuggOpen = ref(false)
 const fromSuggs = ref<Sugg[]>([])
@@ -384,7 +386,7 @@ function regionSuggs(kw: string): Sugg[] {
   const k = kw.trim()
   if (!k) return []
   const out: Sugg[] = []
-  for (const r of regionList.value) {
+  for (const r of regionList) {
     const p = normRegion(r.province)
     if (p.includes(k)) out.push({ label: p, type: '省', sub: `${r.cities.length} 个城市` })
     for (const c of r.cities) {
@@ -467,7 +469,7 @@ const configMarkers = computed<MapMarker[]>(() => [
 const pickCityList = computed<string[]>(() => {
   const used = new Set([...fromCities.value, ...toPlaces.value])
   const out: string[] = []
-  for (const r of regionList.value) {
+  for (const r of regionList) {
     for (const c of r.cities) {
       const cc = normRegion(c)
       if (cc && !used.has(cc) && !out.includes(cc)) out.push(cc)
@@ -717,8 +719,6 @@ onMounted(async () => {
   planning.value = false
   loadMyTrips()
   loadAttractions()
-  // 省份-城市数据（供出发地/目的地关键字下拉补齐）
-  getRegions().then((res) => { regionList.value = res.data || [] }).catch(() => {})
   // 通过分享链接进入：/trips?join=分享码
   const joinCode = route.query.join
   if (typeof joinCode === 'string' && joinCode.trim()) {
