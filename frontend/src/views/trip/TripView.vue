@@ -64,6 +64,12 @@
               </div>
             </div>
           </div>
+          <div class="form-row">
+            <span class="form-label">🛫 出发日期（可选）</span>
+            <div class="days-box">
+              <input v-model="startDate" type="date" class="days-input" style="width: 150px; text-align: left;" />
+            </div>
+          </div>
           <div class="form-actions">
             <select v-model="preference" class="pref-select">
               <option value="">♡ 旅行偏好</option>
@@ -333,6 +339,7 @@ const fromInput = ref('')
 const toPlaces = ref<string[]>([])
 const toInput = ref('')
 const days = ref(3)
+const startDate = ref('')
 const preference = ref('')
 
 /** 归一化行政区名：广州/广西/甘肃（去掉 省/市/自治区 等后缀） */
@@ -660,7 +667,7 @@ async function manualCreate() {
   commitInputs()
   if (!toPlaces.value.length) { ElMessage.warning('请输入目的地'); return }
   try {
-    await createTrip({ title: `${toPlaces.value.join('+')}${days.value}日线路`, city: toPlaces.value[0], creatorName: userName.value, creatorId: 0 })
+    await createTrip({ title: `${toPlaces.value.join('+')}${days.value}日线路`, city: toPlaces.value[0], startDate: startDate.value || undefined, creatorName: userName.value, creatorId: 0 })
     ElMessage.success('已创建空行程')
     await loadMyTrips()
   } catch { ElMessage.error('创建失败') }
@@ -673,6 +680,7 @@ async function saveTrip() {
     const trip = (await createTrip({
       title: `${toPlaces.value.join('+')}${days.value}日AI线路`,
       city: toPlaces.value[0],
+      startDate: startDate.value || undefined,
       creatorName: userName.value,
       creatorId: 0,
       description: dayCards.value.map((c, i) => `第${i + 1}天: ${c.summary}`).join('\n')

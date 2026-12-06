@@ -21,6 +21,13 @@
         <div class="col-card">
           <div class="col-title">🗺️ 行程安排（协作编辑）</div>
 
+          <!-- 出发日期：提醒功能依赖；未设置时提示补填，首次补填自动生成出发提醒 -->
+          <div class="date-row">
+            <span class="date-label">🛫 出发日期</span>
+            <input type="date" class="date-input" :value="trip.startDate || ''" @change="onStartDateChange" />
+            <span v-if="!trip.startDate" class="date-hint">未设置 · 补填后自动生成出发提醒</span>
+          </div>
+
           <!-- 添加项目 -->
           <div class="add-item-box">
             <div class="add-item-row">
@@ -173,7 +180,7 @@
 import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  getTripDetail, addItem, vote, deleteItem, sendChat, getChatHistory, getConsensus,
+  getTripDetail, addItem, vote, deleteItem, sendChat, getChatHistory, getConsensus, updateTrip,
   type Trip, type TripItem, type TripChat, type VoteStat
 } from '@/api/trip'
 import BaiduMap, { type PhotoMarker } from '@/components/trip/BaiduMap.vue'
@@ -257,6 +264,16 @@ function pickNameSugg(s: { label: string; sub?: string }) {
 }
 function blurNameSugg() {
   setTimeout(() => { nameSuggOpen.value = false }, 150)
+}
+
+/** 补填/修改出发日期（提醒功能依赖）；首次补填会自动生成出发前 1 天的提醒 */
+async function onStartDateChange(e: Event) {
+  const v = (e.target as HTMLInputElement).value || ''
+  try {
+    await updateTrip(props.trip.id, { startDate: v || undefined })
+    props.trip.startDate = v || undefined
+    ElMessage.success(v ? '出发日期已保存，已自动生成出发提醒' : '出发日期已清空')
+  } catch { /* 拦截器已提示 */ }
 }
 
 // ---- 地图选景点（同配置页地图效果） ----
@@ -596,6 +613,11 @@ onDeactivated(stopPolling)
 .col-title { font-size: 15px; font-weight: 600; color: #1f2329; margin-bottom: 14px; }
 
 /* 添加项目 */
+.date-row { display: flex; align-items: center; gap: 10px; background: #f7f9fc; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.date-label { font-size: 13px; font-weight: 600; color: #1f2329; }
+.date-input { height: 32px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 8px; font-size: 13px; color: #1f2329; background: #fff; outline: none; }
+.date-input:focus { border-color: #287dfa; }
+.date-hint { font-size: 12px; color: #faad14; }
 .add-item-box { background: #f7f9fc; border-radius: 10px; padding: 12px; margin-bottom: 16px; }
 .add-item-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .add-input { flex: 1; min-width: 140px; height: 36px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; background: #fff; }

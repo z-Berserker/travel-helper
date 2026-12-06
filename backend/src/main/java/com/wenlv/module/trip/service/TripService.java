@@ -62,6 +62,24 @@ public class TripService {
         return trip;
     }
 
+    /** 更新行程基础信息（标题/城市/起止日期）；出发日期首次补填时自动生成出发提醒 */
+    public Trip updateTrip(Long tripId, Trip patch) {
+        Trip trip = tripMapper.selectById(tripId);
+        if (trip == null) throw new BusinessException(404, "行程不存在");
+        boolean hadStart = trip.getStartDate() != null;
+        if (patch.getTitle() != null && !patch.getTitle().isBlank()) trip.setTitle(patch.getTitle());
+        if (patch.getCity() != null && !patch.getCity().isBlank()) trip.setCity(patch.getCity());
+        if (patch.getStartDate() != null) trip.setStartDate(patch.getStartDate());
+        if (patch.getEndDate() != null) trip.setEndDate(patch.getEndDate());
+        tripMapper.updateById(trip);
+        // 之前没填出发日期、这次补填了 → 自动生成出发前 1 天的提醒
+        if (!hadStart && trip.getStartDate() != null) {
+            reminderService.createDefaultStartReminder(trip);
+        }
+        realtime.publish(tripId, "trip");
+        return trip;
+    }
+
     /** 通过分享码加入行程 */
     public Trip joinByCode(String shareCode, String userName) {
         LambdaQueryWrapper<Trip> wrapper = new LambdaQueryWrapper<>();

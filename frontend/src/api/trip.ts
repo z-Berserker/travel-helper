@@ -35,6 +35,11 @@ export function createTrip(data: Partial<Trip>) {
   return request.post<unknown, ApiResult<Trip>>('/trips', data)
 }
 
+/** 更新行程（标题/城市/出发日期等） */
+export function updateTrip(id: number, data: Partial<Trip>) {
+  return request.put<unknown, ApiResult<Trip>>(`/trips/${id}`, data)
+}
+
 export function getTripDetail(id: number) {
   return request.get<unknown, ApiResult<TripDetail>>(`/trips/${id}`)
 }

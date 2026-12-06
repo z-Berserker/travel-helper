@@ -35,6 +35,12 @@ public class TripController {
         return Result.ok(tripService.createTrip(trip));
     }
 
+    /** 更新行程（标题/城市/出发日期等） */
+    @PutMapping("/{id}")
+    public Result<Trip> update(@PathVariable Long id, @RequestBody Trip trip) {
+        return Result.ok(tripService.updateTrip(id, trip));
+    }
+
     @GetMapping("/{id}")
     public Result<Map<String, Object>> detail(@PathVariable Long id) {
         return Result.ok(tripService.getTripDetail(id));
