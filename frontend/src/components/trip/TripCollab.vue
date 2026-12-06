@@ -6,7 +6,7 @@
         <button class="back-btn" @click="emit('back')">← 返回</button>
         <div class="head-title-wrap">
           <h2 class="head-title">{{ trip.title }}</h2>
-          <span class="head-sub">{{ trip.city || '未定目的地' }} · {{ members.length }} 位成员 · <span class="live" :class="{ off: !wsConnected }"><span class="live-dot"></span>{{ wsConnected ? '实时' : '同步中' }}</span></span>
+          <span class="head-sub">{{ trip.city || '未定目的地' }} · {{ members.length }} 位成员 · <span class="role-badge">{{ isAdmin ? '管理员' : '普通用户' }}</span> · <span class="live" :class="{ off: !wsConnected }"><span class="live-dot"></span>{{ wsConnected ? '实时' : '同步中' }}</span></span>
         </div>
       </div>
       <div class="head-right">
@@ -24,7 +24,22 @@
           <!-- 添加项目 -->
           <div class="add-item-box">
             <div class="add-item-row">
-              <input v-model="newItem.name" class="add-input" placeholder="景点 / 安排名称" @keydown.enter="onAddEnter" />
+              <div class="add-input-wrap">
+                <input
+                  v-model="newItem.name"
+                  class="add-input"
+                  placeholder="景点 / 安排名称"
+                  @keydown.enter="onAddEnter"
+                  @focus="nameSuggOpen = true"
+                  @blur="blurNameSugg"
+                />
+                <div v-if="nameSuggOpen && nameSuggs.length" class="sugg-pop">
+                  <div v-for="(s, i) in nameSuggs" :key="s.label + i" class="sugg-item" @mousedown.prevent="pickNameSugg(s)">
+                    <span class="sugg-name">{{ s.label }}</span>
+                    <span v-if="s.sub" class="sugg-sub">{{ s.sub }}</span>
+                  </div>
+                </div>
+              </div>
               <select v-model="newItem.city" class="add-input small">
                 <option value="">城市（选填）</option>
                 <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
@@ -77,7 +92,7 @@
           <div class="col-title">👥 成员</div>
           <div class="member-list">
             <span v-for="m in members" :key="m.userName" class="member-chip" :class="{ me: m.userName === userName, creator: m.role === 'creator' }">
-              {{ m.userName }}<span v-if="m.role === 'creator'" class="crown">👑</span>
+              {{ m.userName }}<span v-if="m.userName === userName" class="role-badge">{{ isAdmin ? '管理员' : '普通用户' }}</span><span v-if="m.role === 'creator'" class="crown">👑</span>
             </span>
           </div>
         </div>
@@ -106,7 +121,7 @@
             <div class="chat-list" ref="chatBox">
               <div v-if="!chatList.length" class="empty-hint small">还没有讨论，说点什么吧~</div>
               <div v-for="c in chatList" :key="c.id" class="chat-msg" :class="{ me: c.userName === userName }">
-                <div class="chat-author">{{ c.userName }}</div>
+                <div class="chat-author">{{ c.userName }}<span v-if="c.userName === userName" class="me-tag">（我）</span></div>
                 <div class="chat-bubble">{{ c.message }}</div>
               </div>
             </div>
@@ -139,9 +154,9 @@
     </div>
 
     <!-- 地图选景点弹窗（同配置页地图效果，点图片添加为候选安排） -->
-    <el-dialog v-model="mapVisible" title="从地图选景点 · 点击图片添加为候选安排" width="920px" class="map-picker-dialog">
+    <el-dialog v-model="mapVisible" title="从地图选景点 · 点图片或城市名添加为候选安排（拉近后显示城市名）" width="920px" class="map-picker-dialog">
       <div class="map-picker-wrap">
-        <BaiduMap :photo-markers="photoMarkers" :zoom="5" @photo-click="onPickSpot" />
+        <BaiduMap :photo-markers="photoMarkers" :pick-cities="pickerCityList" :zoom="5" @photo-click="onPickSpot" @city-pick="onPickCity" />
         <CulturePopup
           v-model:visible="cultureVisible"
           :photo="culturePhoto"
@@ -155,7 +170,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getTripDetail, addItem, vote, deleteItem, sendChat, getChatHistory, getConsensus,
@@ -170,6 +185,8 @@ import MarkdownView from '@/components/common/MarkdownView.vue'
 const props = defineProps<{
   trip: Trip
   userName: string
+  /** 当前登录用户是否管理员（用于角色标识展示） */
+  isAdmin?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -208,6 +225,38 @@ async function loadCities() {
   } catch {
     cityOptions.value = ['广州', '北京', '上海', '深圳', '杭州', '成都', '重庆', '西安', '长沙', '三亚', '厦门', '桂林', '丽江', '大理', '苏州', '南京', '武汉', '青岛', '昆明', '香港']
   }
+}
+
+// ---- 地点输入下拉补齐（城市前缀 + 景点关键字搜索） ----
+const nameSuggOpen = ref(false)
+const nameSuggs = ref<{ label: string; sub?: string }[]>([])
+let nameSuggTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(() => newItem.value.name, (kw) => {
+  if (nameSuggTimer) clearTimeout(nameSuggTimer)
+  nameSuggTimer = setTimeout(async () => {
+    const k = (kw || '').trim()
+    if (!k) { nameSuggs.value = []; return }
+    const cityHits = cityOptions.value.filter((c) => c.includes(k)).slice(0, 3).map((c) => ({ label: c, sub: '城市' }))
+    try {
+      const res = await pageAttractions({ page: 1, size: 6, keyword: k })
+      const ats = (res.data?.records || []).map((a) => ({ label: a.name, sub: a.city }))
+      nameSuggs.value = [...cityHits, ...ats].slice(0, 8)
+    } catch {
+      nameSuggs.value = cityHits
+    }
+  }, 250)
+})
+
+function pickNameSugg(s: { label: string; sub?: string }) {
+  newItem.value.name = s.label
+  // 选中景点时自动带上其所属城市；选城市则直接填入城市下拉
+  if (s.sub === '城市') newItem.value.city = s.label
+  else if (s.sub && cityOptions.value.includes(s.sub)) newItem.value.city = s.sub
+  nameSuggOpen.value = false
+}
+function blurNameSugg() {
+  setTimeout(() => { nameSuggOpen.value = false }, 150)
 }
 
 // ---- 地图选景点（同配置页地图效果） ----
@@ -267,6 +316,25 @@ async function addSpotToTrip(p: PhotoMarker) {
     ElMessage.success(`已添加「${p.name}」到第${day}天`)
     cultureVisible.value = false
     mapVisible.value = false
+    await reload()
+  } catch { /* 拦截器已提示 */ }
+}
+
+/** 地图选点弹窗里可点选的城市名单（来自景区库省-市数据） */
+const pickerCityList = computed(() => cityOptions.value)
+
+/** 点击城市名 → 直接把该城市作为候选安排加入对应天数 */
+async function onPickCity(name: string) {
+  const day = newItem.value.day || 1
+  try {
+    await addItem(props.trip.id, {
+      name,
+      city: name,
+      day,
+      orderSeq: 0,
+      proposedBy: props.userName
+    })
+    ElMessage.success(`已添加城市「${name}」到第${day}天`)
     await reload()
   } catch { /* 拦截器已提示 */ }
 }
@@ -458,6 +526,8 @@ function onChatEnter(e: KeyboardEvent) {
 }
 function onAddEnter(e: KeyboardEvent) {
   if (e.isComposing) return
+  // 有候选时优先选中第一条（自动带上城市），否则按原文添加
+  if (nameSuggOpen.value && nameSuggs.value.length) { pickNameSugg(nameSuggs.value[0]); return }
   doAddItem()
 }
 
@@ -531,6 +601,20 @@ onDeactivated(stopPolling)
 .add-input { flex: 1; min-width: 140px; height: 36px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; background: #fff; }
 .add-input.small { flex: 0 0 110px; min-width: 90px; }
 .add-input:focus { border-color: #287dfa; }
+
+/* 地点输入下拉补齐 */
+.add-input-wrap { position: relative; flex: 1; min-width: 140px; display: flex; }
+.add-input-wrap .add-input { width: 100%; }
+.sugg-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+  min-width: 230px; max-height: 264px; overflow-y: auto;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(31, 35, 41, 0.14); padding: 6px;
+}
+.sugg-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 13px; color: #1f2329; }
+.sugg-item:hover { background: #f0f5ff; }
+.sugg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugg-sub { flex-shrink: 0; font-size: 11px; color: #86909c; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-select { display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 8px; height: 36px; }
 .day-label { font-size: 12px; color: #86909c; }
 .day-num { width: 40px; border: none; outline: none; text-align: center; font-size: 13px; }
@@ -570,6 +654,7 @@ onDeactivated(stopPolling)
 .member-chip.me { background: #e8f1ff; color: #287dfa; font-weight: 600; }
 .member-chip.creator { border: 1px solid #ffd591; }
 .crown { font-size: 11px; }
+.role-badge { background: rgba(40, 125, 250, 0.12); color: #287dfa; border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; margin-left: 4px; }
 
 /* 共识 */
 .consensus-item { font-size: 13px; color: #4e5969; padding: 6px 10px; background: #fffbe6; border-radius: 6px; margin-bottom: 6px; border-left: 3px solid #faad14; }
@@ -591,8 +676,9 @@ onDeactivated(stopPolling)
 .chat-msg { display: flex; flex-direction: column; align-items: flex-start; }
 .chat-msg.me { align-items: flex-end; }
 .chat-author { font-size: 11px; color: #a0a8b3; margin-bottom: 2px; }
-.chat-bubble { background: #f2f3f5; color: #1f2329; border-radius: 10px; padding: 8px 12px; font-size: 13px; max-width: 80%; word-break: break-word; }
-.chat-msg.me .chat-bubble { background: #e8f1ff; color: #287dfa; }
+.chat-bubble { background: #fff; border: 1px solid #e5e7eb; color: #1f2329; border-radius: 10px; padding: 8px 12px; font-size: 13px; max-width: 80%; word-break: break-word; }
+.chat-msg.me .chat-bubble { background: #e8f1ff; border-color: #bcd7ff; color: #287dfa; }
+.me-tag { color: #287dfa; font-weight: 600; }
 .chat-input-bar { display: flex; gap: 8px; margin-top: 12px; }
 .chat-input { flex: 1; height: 36px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; }
 .chat-input:focus { border-color: #287dfa; }

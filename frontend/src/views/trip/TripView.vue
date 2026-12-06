@@ -11,7 +11,23 @@
               <span class="tag" v-for="(c, i) in fromCities" :key="i">
                 {{ c }}<span class="tag-x" @click="fromCities.splice(i, 1)">×</span>
               </span>
-              <input v-model="fromInput" class="tag-input" placeholder="+" @keydown.enter="addFrom" />
+              <div class="tag-input-wrap">
+                <input
+                  v-model="fromInput"
+                  class="tag-input"
+                  placeholder="+"
+                  @keydown.enter="addFrom"
+                  @focus="fromSuggOpen = true; refreshSuggs('from')"
+                  @blur="blurSugg('from')"
+                />
+                <div v-if="fromSuggOpen && fromSuggs.length" class="sugg-pop">
+                  <div v-for="(s, i) in fromSuggs" :key="'f' + s.type + s.label + i" class="sugg-item" @mousedown.prevent="pickSugg(s, 'from')">
+                    <span class="sugg-name">{{ s.label }}</span>
+                    <span class="sugg-type">{{ s.type }}</span>
+                    <span v-if="s.sub" class="sugg-sub">{{ s.sub }}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           <div class="form-row-double">
@@ -21,7 +37,23 @@
                 <span class="tag" v-for="(d, i) in toPlaces" :key="i">
                   {{ d }}<span class="tag-x" @click="toPlaces.splice(i, 1)">×</span>
                 </span>
-                <input v-model="toInput" class="tag-input" placeholder="输入目的地" @keydown.enter="addPlace" />
+                <div class="tag-input-wrap">
+                  <input
+                    v-model="toInput"
+                    class="tag-input"
+                    placeholder="输入目的地 / 景点"
+                    @keydown.enter="addPlace"
+                    @focus="toSuggOpen = true; refreshSuggs('to')"
+                    @blur="blurSugg('to')"
+                  />
+                  <div v-if="toSuggOpen && toSuggs.length" class="sugg-pop">
+                    <div v-for="(s, i) in toSuggs" :key="'t' + s.type + s.label + i" class="sugg-item" @mousedown.prevent="pickSugg(s, 'to')">
+                      <span class="sugg-name">{{ s.label }}</span>
+                      <span class="sugg-type">{{ s.type }}</span>
+                      <span v-if="s.sub" class="sugg-sub">{{ s.sub }}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="form-cell">
@@ -71,7 +103,7 @@
         </div>
       </div>
       <div class="config-right">
-        <BaiduMap :markers="configMarkers" :photo-markers="photoMarkers" :show-polyline="true" :zoom="5" @photo-click="handlePhotoClick" />
+        <BaiduMap :markers="configMarkers" :photo-markers="photoMarkers" :pick-cities="pickCityList" :show-polyline="true" :zoom="5" @photo-click="handlePhotoClick" @city-pick="onCityPick" />
         <CulturePopup
           v-model:visible="cultureVisible"
           :photo="culturePhoto"
@@ -222,6 +254,7 @@
       v-else-if="phase === 'collab' && activeTrip"
       :trip="activeTrip!"
       :user-name="userName"
+      :is-admin="isAdmin"
       @back="backToConfig"
       @share="openShare(activeTrip)"
     />
@@ -236,8 +269,9 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'TripView' })
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTrip, myTrips, deleteTrip, joinTrip, addItem, type Trip } from '@/api/trip'
 import { chatStream, abortChat } from '@/api/ai'
@@ -248,9 +282,12 @@ import TripCollab from '@/components/trip/TripCollab.vue'
 import MarkdownView from '@/components/common/MarkdownView.vue'
 import DayDetail from '@/components/trip/DayDetail.vue'
 import { parseItinerary, type Itinerary, type ItineraryDay } from '@/utils/markdown'
-import { pageAttractions, type Attraction } from '@/api/attraction'
+import { pageAttractions, getRegions, type Attraction, type Region } from '@/api/attraction'
 
-const userName = ref(localStorage.getItem('wenlv_user') ? JSON.parse(localStorage.getItem('wenlv_user')!).nickname || '匿名用户' : '匿名用户')
+const auth = useAuthStore()
+/** 协作身份（响应式）：昵称为空回退账号名；切换账号/角色后自动更新，避免 keep-alive 缓存旧身份 */
+const userName = computed(() => (auth.user ? auth.user.nickname || auth.user.username || '匿名用户' : '匿名用户'))
+const isAdmin = computed(() => (auth.user?.roles || []).includes('ADMIN'))
 const statusLabels: Record<string, string> = { planning: '规划中', ongoing: '进行中', finished: '已结束', cancelled: '已取消' }
 function statusLabel(s: string) { return statusLabels[s] || s }
 
@@ -298,18 +335,143 @@ const toInput = ref('')
 const days = ref(3)
 const preference = ref('')
 
-function addFrom() { if (fromInput.value.trim()) { fromCities.value.push(fromInput.value.trim()); fromInput.value = '' } }
-function addPlace() { if (toInput.value.trim()) { toPlaces.value.push(toInput.value.trim()); toInput.value = '' } }
+/** 归一化行政区名：广州/广西/甘肃（去掉 省/市/自治区 等后缀） */
+function normRegion(r: string): string {
+  return String(r || '')
+    .replace(/维吾尔|壮族|回族/g, '')
+    .replace(/(特别行政区|自治区|省|市)$/, '')
+    .trim()
+}
+/** 去重添加（自动归一化后缀），返回是否真的新增 */
+function pushUnique(list: string[], raw: string): boolean {
+  const v = normRegion(raw)
+  if (!v) return false
+  if (list.includes(v)) return false
+  list.push(v)
+  return true
+}
+
+function addFrom() {
+  if (pickBest('from')) return
+  if (pushUnique(fromCities.value, fromInput.value)) fromInput.value = ''
+}
+function addPlace() {
+  if (pickBest('to')) return
+  if (pushUnique(toPlaces.value, toInput.value)) toInput.value = ''
+}
 /** 把还没按回车确认的出发地/目的地并入列表，保证手动输入也能参与规划 */
 function commitInputs() {
-  if (fromInput.value.trim()) { fromCities.value.push(fromInput.value.trim()); fromInput.value = '' }
-  if (toInput.value.trim()) { toPlaces.value.push(toInput.value.trim()); toInput.value = '' }
+  if (fromInput.value.trim()) addFrom()
+  if (toInput.value.trim()) addPlace()
+}
+
+// ---- 目的地/出发地 关键字下拉补齐（省份-市区 + 景点搜索） ----
+interface Sugg { label: string; type: '省' | '市' | '景点'; sub?: string }
+const regionList = ref<Region[]>([])
+const fromSuggOpen = ref(false)
+const toSuggOpen = ref(false)
+const fromSuggs = ref<Sugg[]>([])
+const toSuggs = ref<Sugg[]>([])
+
+function regionSuggs(kw: string): Sugg[] {
+  const k = kw.trim()
+  if (!k) return []
+  const out: Sugg[] = []
+  for (const r of regionList.value) {
+    const p = normRegion(r.province)
+    if (p.includes(k)) out.push({ label: p, type: '省', sub: `${r.cities.length} 个城市` })
+    for (const c of r.cities) {
+      const cc = normRegion(c)
+      if (cc.includes(k)) out.push({ label: cc, type: '市', sub: p })
+    }
+  }
+  return out.slice(0, 6)
+}
+
+/** 省份/城市本地匹配 + 景点关键字搜索（后端 LIKE），合并为下拉候选 */
+async function buildSuggs(kw: string): Promise<Sugg[]> {
+  const base = regionSuggs(kw)
+  if (!kw.trim() || base.length >= 8) return base
+  try {
+    const res = await pageAttractions({ page: 1, size: 8, keyword: kw.trim() })
+    const ats: Sugg[] = (res.data?.records || []).map((a) => ({ label: a.name, type: '景点' as const, sub: normRegion(a.city) }))
+    return [...base, ...ats].slice(0, 9)
+  } catch {
+    return base
+  }
+}
+
+let suggTimer: ReturnType<typeof setTimeout> | undefined
+watch([fromInput, toInput], () => {
+  if (suggTimer) clearTimeout(suggTimer)
+  suggTimer = setTimeout(async () => {
+    fromSuggs.value = await buildSuggs(fromInput.value)
+    toSuggs.value = await buildSuggs(toInput.value)
+  }, 250)
+})
+
+async function refreshSuggs(which: 'from' | 'to') {
+  const kw = which === 'from' ? fromInput.value : toInput.value
+  const arr = await buildSuggs(kw)
+  if (which === 'from') fromSuggs.value = arr
+  else toSuggs.value = arr
+}
+
+/** 回车时优先选中“以关键字开头的省/市”候选，避免把半个词当目的地 */
+function pickBest(which: 'from' | 'to'): boolean {
+  const kw = (which === 'from' ? fromInput.value : toInput.value).trim()
+  if (!kw) return false
+  const arr = which === 'from' ? fromSuggs.value : toSuggs.value
+  const hit = arr.find((s) => s.type !== '景点' && (s.label === kw || s.label.startsWith(kw)))
+  if (!hit) return false
+  pickSugg(hit, which)
+  return true
+}
+
+function pickSugg(s: Sugg, which: 'from' | 'to') {
+  // 景点 → 添加其所在城市；省/市 → 直接添加
+  const target = s.type === '景点' ? (s.sub || s.label) : s.label
+  if (which === 'from') {
+    if (pushUnique(fromCities.value, target)) fromInput.value = ''
+    fromSuggOpen.value = false
+  } else {
+    if (pushUnique(toPlaces.value, target)) {
+      toInput.value = ''
+      if (s.type === '景点' && s.sub) ElMessage.success(`已添加景点所在城市：${s.sub}`)
+      else ElMessage.success(`已添加 ${target}`)
+    }
+    toSuggOpen.value = false
+  }
+}
+
+function blurSugg(which: 'from' | 'to') {
+  setTimeout(() => {
+    if (which === 'from') fromSuggOpen.value = false
+    else toSuggOpen.value = false
+  }, 150)
 }
 
 const configMarkers = computed<MapMarker[]>(() => [
   ...fromCities.value.map((c, i) => ({ name: c, city: c, color: i === 0 ? '#f04134' : '#287DFA' })),
   ...toPlaces.value.map((c) => ({ name: c, city: c, color: '#287DFA' })),
 ])
+
+/** 配置态地图上可点选的城市名单（来自景区库省-市数据，排除已选出发地/目的地） */
+const pickCityList = computed<string[]>(() => {
+  const used = new Set([...fromCities.value, ...toPlaces.value])
+  const out: string[] = []
+  for (const r of regionList.value) {
+    for (const c of r.cities) {
+      const cc = normRegion(c)
+      if (cc && !used.has(cc) && !out.includes(cc)) out.push(cc)
+    }
+  }
+  return out
+})
+function onCityPick(name: string) {
+  if (pushUnique(toPlaces.value, name)) ElMessage.success(`已添加 ${name} 到目的地`)
+  else ElMessage.info(`${name} 已在目的地列表中`)
+}
 
 // ---- 生成态 ----
 interface AiMsg { role: 'user' | 'assistant'; content: string }
@@ -547,6 +709,8 @@ onMounted(async () => {
   planning.value = false
   loadMyTrips()
   loadAttractions()
+  // 省份-城市数据（供出发地/目的地关键字下拉补齐）
+  getRegions().then((res) => { regionList.value = res.data || [] }).catch(() => {})
   // 通过分享链接进入：/trips?join=分享码
   const joinCode = route.query.join
   if (typeof joinCode === 'string' && joinCode.trim()) {
@@ -716,9 +880,16 @@ function handlePhotoClick(p: PhotoMarker) {
 }
 
 function addPhotoToDest(p: PhotoMarker) {
-  const place = p.city || p.name
+  // 优先取景点所属城市/省份（归一化为 广州/广西/甘肃 这类短名），其次景点名
+  const a = attractionMap.value[p.name]
+  const place = normRegion(p.city || a?.city || '') || normRegion(p.name)
+  if (!place) {
+    ElMessage.warning('未能识别该地点所属城市')
+    return
+  }
   if (toPlaces.value.includes(place)) {
     ElMessage.info(`${place} 已在目的地列表中`)
+    cultureVisible.value = false
     return
   }
   toPlaces.value.push(place)
@@ -744,7 +915,21 @@ function addPhotoToDest(p: PhotoMarker) {
 .tag { background: #e8f1ff; color: #2b6bff; border-radius: 4px; padding: 3px 8px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
 .tag-x { cursor: pointer; color: #86909c; font-size: 14px; }
 .tag-x:hover { color: #f56c6c; }
-.tag-input { border: none; background: transparent; outline: none; font-size: 13px; min-width: 80px; }
+.tag-input { border: none; background: transparent; outline: none; font-size: 13px; min-width: 80px; flex: 1; }
+
+/* 关键字下拉补齐 */
+.tag-input-wrap { position: relative; flex: 1; min-width: 90px; display: flex; align-items: center; }
+.sugg-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
+  min-width: 230px; max-height: 264px; overflow-y: auto;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(31, 35, 41, 0.14); padding: 6px;
+}
+.sugg-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 13px; color: #1f2329; }
+.sugg-item:hover { background: #f0f5ff; }
+.sugg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugg-type { flex-shrink: 0; font-size: 11px; color: #287dfa; background: #e8f1ff; border-radius: 4px; padding: 1px 6px; }
+.sugg-sub { flex-shrink: 0; font-size: 11px; color: #86909c; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .days-box { display: flex; align-items: center; background: #f7f8fa; border-radius: 8px; padding: 6px 10px; min-height: 40px; }
 .days-input { border: none; background: transparent; outline: none; width: 50px; font-size: 15px; text-align: center; }
 .days-unit { color: #86909c; }

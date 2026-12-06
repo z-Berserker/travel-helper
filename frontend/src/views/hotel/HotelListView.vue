@@ -7,11 +7,24 @@
 
     <!-- 筛选栏 -->
     <div class="filter-bar">
-      <el-select v-model="city" placeholder="选择城市" clearable style="width: 140px" @change="reload">
+      <el-select v-model="city" placeholder="选择城市" clearable filterable style="width: 140px" @change="reload">
         <el-option v-for="c in cities" :key="c" :label="c" :value="c" />
       </el-select>
-      <el-input v-model="keyword" placeholder="搜索酒店名/地址/标签" clearable style="width: 220px"
-        @keyup.enter="reload" @clear="reload" />
+      <el-autocomplete
+        v-model="keyword"
+        :fetch-suggestions="fetchHotelSuggs"
+        value-key="value"
+        placeholder="搜索酒店名/地址/标签"
+        clearable
+        style="width: 220px"
+        @keyup.enter="reload"
+        @clear="reload"
+        @select="onHotelPick"
+      >
+        <template #default="{ item }">
+          <div class="kw-sugg"><span class="kw-name">{{ item.value }}</span><span v-if="item.sub" class="kw-sub">{{ item.sub }}</span></div>
+        </template>
+      </el-autocomplete>
       <el-select v-model="priceRange" placeholder="价格区间" clearable style="width: 140px" @change="reload">
         <el-option label="不限" value="" />
         <el-option label="¥300以下" value="0-300" />
@@ -142,6 +155,17 @@ async function loadPage() {
 }
 
 function reload() { loadRecommend(); pageNum.value = 1; loadPage() }
+
+// ---- 关键字下拉补齐：按关键字查酒店名 ----
+async function fetchHotelSuggs(qs: string, cb: (arr: { value: string; sub?: string }[]) => void) {
+  const k = (qs || '').trim()
+  if (!k) { cb([]); return }
+  try {
+    const res = await listHotels({ page: 1, size: 6, keyword: k })
+    cb((res.data?.records || []).map((h: Hotel) => ({ value: h.name, sub: h.city })))
+  } catch { cb([]) }
+}
+function onHotelPick(item: { value: string }) { keyword.value = item.value; reload() }
 function resetFilter() { city.value = ''; keyword.value = ''; priceRange.value = ''; reload() }
 function rankClass(idx: number) { return idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : '' }
 function goCtrip(h: Hotel) {
@@ -155,6 +179,11 @@ onMounted(async () => { await loadCities(); reload() })
 
 <style scoped>
 .hotel-page { display: flex; flex-direction: column; gap: 16px; }
+
+/* 关键字下拉补齐 */
+.kw-sugg { display: flex; align-items: center; gap: 8px; }
+.kw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kw-sub { flex-shrink: 0; font-size: 11px; color: #86909c; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-bar { background: #fff; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
 .tip { font-size: 13px; color: var(--wenlv-muted); }
 .filter-bar { background: #fff; border-radius: 8px; padding: 16px; display: flex; gap: 12px; flex-wrap: wrap; }

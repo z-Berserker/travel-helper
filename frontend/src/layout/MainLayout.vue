@@ -22,6 +22,7 @@
         <el-dropdown @command="handleCommand">
           <span class="user-trigger">
             {{ auth.user?.nickname || auth.user?.username || '未登录' }}
+            <span class="role-tag" :class="{ admin: isAdmin }">{{ isAdmin ? '管理员' : '普通用户' }}</span>
             <span class="caret">▾</span>
           </span>
           <template #dropdown>
@@ -150,6 +151,20 @@ async function handleCommand(command: string) {
 .caret {
   color: var(--wenlv-muted);
   margin-left: 4px;
+}
+
+.role-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #eef1f6;
+  color: #86909c;
+}
+.role-tag.admin {
+  background: #e8f1ff;
+  color: #287dfa;
+  font-weight: 600;
 }
 
 .main {

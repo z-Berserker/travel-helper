@@ -9,13 +9,20 @@
     </div>
 
     <div class="toolbar">
-      <el-input
+      <el-autocomplete
         v-model="query.keyword"
+        :fetch-suggestions="fetchKeywordSuggs"
+        value-key="value"
         placeholder="搜索名称 / 城市 / 简介"
         clearable
         style="width: 220px"
         @keyup.enter="search"
-      />
+        @select="onKeywordPick"
+      >
+        <template #default="{ item }">
+          <div class="kw-sugg"><span class="kw-name">{{ item.value }}</span><span v-if="item.sub" class="kw-sub">{{ item.sub }}</span></div>
+        </template>
+      </el-autocomplete>
       <el-select
         v-model="query.province"
         placeholder="选择省份"
@@ -266,6 +273,27 @@ function search() {
   load()
 }
 
+// ---- 关键字下拉补齐：省份/城市 + 景点搜索 ----
+interface KwSugg { value: string; sub?: string }
+async function fetchKeywordSuggs(qs: string, cb: (arr: KwSugg[]) => void) {
+  const k = (qs || '').trim()
+  if (!k) { cb([]); return }
+  const out: KwSugg[] = []
+  for (const r of regions.value || []) {
+    if (r.province && r.province.includes(k)) out.push({ value: r.province, sub: '省' })
+    for (const c of r.cities || []) if (c && c.includes(k)) out.push({ value: c, sub: r.province })
+  }
+  try {
+    const result = await pageAttractions({ page: 1, size: 6, keyword: k })
+    for (const a of result.data?.records || []) out.push({ value: a.name, sub: a.city })
+  } catch { /* 景点候选失败不影响城市候选 */ }
+  cb(out.slice(0, 9))
+}
+function onKeywordPick(item: KwSugg) {
+  query.keyword = item.value
+  search()
+}
+
 function reset() {
   query.keyword = ''
   query.city = ''
@@ -373,6 +401,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 关键字下拉补齐 */
+.kw-sugg { display: flex; align-items: center; gap: 8px; }
+.kw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kw-sub { flex-shrink: 0; font-size: 11px; color: #86909c; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .cover {
   width: 56px;
   height: 40px;
