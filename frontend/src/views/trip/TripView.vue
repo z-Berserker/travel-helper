@@ -84,15 +84,32 @@
     <!-- ========== 生成态：三栏 ========== -->
     <template v-else-if="phase === 'result'">
       <div class="gen-left">
-        <div class="ai-panel-head">✨ AI助手</div>
+        <div class="ai-panel-head">
+          <span class="ai-orb">AI</span>
+          <div class="ai-head-text">
+            <div class="ai-head-title">AI 行程助手</div>
+            <div class="ai-head-sub">{{ planning ? '正在为你规划行程…' : '随时可以问我任何旅行问题' }}</div>
+          </div>
+          <span class="ai-head-state" :class="{ busy: planning }">{{ planning ? '思考中' : '在线' }}</span>
+        </div>
         <div class="ai-messages" ref="msgBox">
           <div v-for="(msg, i) in aiMessages" :key="i" class="ai-msg" :class="msg.role">
-            <div class="ai-bubble">
-              <MarkdownView v-if="msg.role === 'assistant'" :text="msg.content" />
-              <template v-else>{{ msg.content }}</template>
+            <div class="ai-avatar" :class="msg.role">{{ msg.role === 'user' ? '我' : 'AI' }}</div>
+            <div class="ai-msg-main">
+              <div class="ai-msg-meta">{{ msg.role === 'user' ? '我' : 'AI 助手' }}</div>
+              <div class="ai-bubble">
+                <MarkdownView v-if="msg.role === 'assistant'" :text="msg.content" />
+                <template v-else>{{ msg.content }}</template>
+              </div>
             </div>
           </div>
-          <div v-if="planning" class="ai-msg assistant"><div class="ai-bubble loading">●●●</div></div>
+          <div v-if="planning" class="ai-msg assistant">
+            <div class="ai-avatar assistant">AI</div>
+            <div class="ai-msg-main">
+              <div class="ai-msg-meta">AI 助手</div>
+              <div class="ai-bubble loading"><i /><i /><i /></div>
+            </div>
+          </div>
         </div>
         <div class="ai-input-bar">
           <input v-model="aiInput" placeholder="任何旅游相关的问题都可以问我哦" @keydown.enter="aiAsk" :disabled="planning" />
@@ -106,7 +123,13 @@
         </div>
         <div class="day-pills">
           <span class="pill" :class="{ active: activeDay === 0 }" @click="activeDay = 0">总览</span>
-          <span class="pill" v-for="d in dayCards.length" :key="d" :class="{ active: activeDay === d }" @click="activeDay = d">第{{ d }}天</span>
+          <span
+            v-for="d in dayCards.length"
+            :key="d"
+            class="pill"
+            :class="{ active: activeDay === d }"
+            @click="activeDay = d"
+          >{{ dayLabel(d) }}</span>
           <span class="pill muted">待安排</span>
         </div>
         <div class="day-cards">
@@ -124,7 +147,7 @@
               @click="openDayDetail(i)"
             >
               <div class="day-card-head">
-                <span class="day-card-title">第{{ i + 1 }}天</span>
+                <span class="day-card-title">{{ dayLabel(i + 1) }}</span>
                 <span v-if="card.title" class="day-card-sub">{{ card.title }}</span>
               </div>
               <div class="day-card-body">{{ card.summary || '暂无内容' }}</div>
@@ -144,7 +167,7 @@
           </template>
 
           <div v-else class="day-detail" :style="{ borderLeftColor: cardColor(activeDay - 1) }">
-            <div class="day-detail-head">第{{ activeDay }}天</div>
+            <div class="day-detail-head">{{ dayLabel(activeDay) }}</div>
             <DayDetail :day="currentDay" />
           </div>
         </div>
@@ -167,7 +190,7 @@
       @share="openShare(activeTrip)"
     />
 
-    <el-dialog v-model="detailVisible" :title="`第${detailDay}天 · 行程介绍`" width="640px" class="day-dialog" append-to-body>
+    <el-dialog v-model="detailVisible" :title="`${dayLabel(detailDay)} · 行程介绍`" width="640px" class="day-dialog" append-to-body>
       <DayDetail :day="detailDayData" />
     </el-dialog>
 
@@ -228,6 +251,22 @@ const dayCards = computed(() => itinerary.value.days.slice(0, days.value))
 const currentDay = computed(() => (activeDay.value > 0 ? dayCards.value[activeDay.value - 1] || null : null))
 const msgBox = ref<HTMLElement>()
 
+/** 解析容错：解析器异常时不能把右侧面板变成空白 */
+function safeParse(text: string): Itinerary {
+  try {
+    return parseItinerary(text)
+  } catch {
+    return { lead: [text], days: [], tail: [] }
+  }
+}
+
+/** 写入解析结果，并保证当前选中的天不越界（避免重解析后右侧空白） */
+function applyItinerary(text: string) {
+  itinerary.value = safeParse(text)
+  const max = Math.min(days.value, itinerary.value.days.length)
+  if (activeDay.value > max) activeDay.value = 0
+}
+
 // ---- 天数介绍弹窗 ----
 const detailDay = ref(0)
 const detailVisible = ref(false)
@@ -248,6 +287,10 @@ const genMarkers = computed<MapMarker[]>(() => {
 
 function cardColor(i: number) { return ['#287DFA', '#52C41A', '#FF7A45', '#7B5CF6'][i % 4] }
 
+/** 天数中文标签：第一天 / 第二天 …（超过十天退回数字） */
+const CN_DAY = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+function dayLabel(n: number) { return n >= 1 && n <= 10 ? `第${CN_DAY[n - 1]}天` : `第${n}天` }
+
 async function aiPlan() {
   if (!toPlaces.value.length) { ElMessage.warning('请输入目的地'); return }
   phase.value = 'result'
@@ -261,10 +304,10 @@ async function aiPlan() {
       const last = aiMessages.value[aiMessages.value.length - 1]
       if (last && last.role === 'assistant') last.content = fullText
       else aiMessages.value.push({ role: 'assistant', content: fullText })
-      itinerary.value = parseItinerary(fullText)
+      applyItinerary(fullText)
       nextTick(() => { if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight })
     },
-    onDone: () => { planning.value = false; itinerary.value = parseItinerary(fullText) },
+    onDone: () => { planning.value = false; applyItinerary(fullText) },
     onError: () => { planning.value = false; ElMessage.error('AI规划失败，请重试') }
   })
 }
@@ -284,7 +327,14 @@ async function aiAsk() {
       else aiMessages.value.push({ role: 'assistant', content: fullText })
       nextTick(() => { if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight })
     },
-    onDone: () => { planning.value = false },
+    onDone: () => {
+      planning.value = false
+      // 追问里如果重新给了按天安排，右侧行程详情同步刷新
+      if (/第\s*(?:\d{1,2}|[一二三四五六七八九十]{1,3})\s*[天日]/.test(fullText)) {
+        applyItinerary(fullText)
+        activeDay.value = 0
+      }
+    },
     onError: () => { planning.value = false; ElMessage.error('请求失败') }
   })
 }
@@ -500,24 +550,45 @@ function addPhotoToDest(p: PhotoMarker) {
 .gen-left { width: 445px; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; background: #fff; }
 .gen-mid { width: 440px; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; background: #fff; }
 .gen-right { flex: 1; }
-.ai-panel-head { padding: 16px; font-weight: 600; border-bottom: 1px solid #f0f0f0; }
-.ai-messages { flex: 1; overflow-y: auto; padding: 16px; }
-.ai-msg { margin-bottom: 12px; }
-.ai-msg.user .ai-bubble { background: #edf2fa; color: #1f2329; white-space: pre-wrap; }
-.ai-msg.assistant .ai-bubble { background: #f7f8fa; color: #1f2329; padding: 12px 14px; }
-.ai-bubble { border-radius: 12px; padding: 12px 16px; max-width: 100%; word-break: break-word; }
-.ai-bubble.loading { color: #287dfa; letter-spacing: 4px; }
+/* ---- 聊天区：头像 + 标签 + 气泡分层，用户/AI 左右分明 ---- */
+.ai-panel-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #eef1f6; background: #fff; }
+.ai-orb { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #7b5cf6, #287dfa); box-shadow: 0 3px 8px rgba(80, 100, 240, 0.28); flex-shrink: 0; }
+.ai-head-text { flex: 1; min-width: 0; }
+.ai-head-title { font-size: 14px; font-weight: 600; color: #1f2329; line-height: 1.3; }
+.ai-head-sub { font-size: 11px; color: #9aa5b4; margin-top: 2px; }
+.ai-head-state { font-size: 11px; color: #52c41a; background: #f0fbf2; border-radius: 10px; padding: 3px 9px; }
+.ai-head-state.busy { color: #287dfa; background: #eef5ff; }
+.ai-messages { flex: 1; overflow-y: auto; padding: 18px 14px 24px; background: #f5f7fb; }
+.ai-msg { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 18px; }
+.ai-msg.user { flex-direction: row-reverse; }
+.ai-avatar { width: 30px; height: 30px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.ai-avatar.assistant { color: #fff; background: linear-gradient(135deg, #7b5cf6, #287dfa); box-shadow: 0 2px 6px rgba(40, 125, 250, 0.3); }
+.ai-avatar.user { color: #2b6bff; background: #e4eeff; }
+.ai-msg-main { display: flex; flex-direction: column; min-width: 0; max-width: calc(100% - 42px); }
+.ai-msg.user .ai-msg-main { align-items: flex-end; }
+.ai-msg-meta { font-size: 11px; color: #9aa5b4; margin: 0 4px 5px; }
+.ai-bubble { border-radius: 14px; padding: 12px 14px; max-width: 100%; word-break: break-word; font-size: 13px; line-height: 1.7; }
+.ai-msg.assistant .ai-bubble { background: #fff; color: #1f2329; border: 1px solid #e9eef6; border-top-left-radius: 4px; box-shadow: 0 2px 10px rgba(31, 45, 70, 0.06); }
+.ai-msg.user .ai-bubble { background: linear-gradient(135deg, #4b8dff, #287dfa); color: #fff; white-space: pre-wrap; border-top-right-radius: 4px; box-shadow: 0 4px 12px rgba(40, 125, 250, 0.24); }
+.ai-bubble.loading { display: flex; align-items: center; gap: 5px; padding: 14px 16px; }
+.ai-bubble.loading i { width: 6px; height: 6px; border-radius: 50%; background: #a8b6c9; animation: blink 1.2s infinite ease-in-out; }
+.ai-bubble.loading i:nth-child(2) { animation-delay: 0.18s; }
+.ai-bubble.loading i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes blink { 0%, 80%, 100% { opacity: 0.35; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 .ai-input-bar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #f0f0f0; }
 .ai-input-bar input { flex: 1; height: 38px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 12px; outline: none; }
 .ai-send { width: 44px; height: 38px; border: none; border-radius: 8px; background: #287dfa; color: #fff; cursor: pointer; }
 .ai-send:disabled { opacity: 0.5; }
-.trip-tabs { display: flex; gap: 24px; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
-.tab { color: #86909c; cursor: pointer; font-size: 14px; }
-.tab.active { color: #1f2329; font-weight: 600; border-bottom: 2px solid #287dfa; padding-bottom: 8px; }
-.day-pills { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; }
-.pill { background: #f7f8fa; color: #86909c; border-radius: 16px; padding: 6px 14px; font-size: 13px; cursor: pointer; white-space: nowrap; }
-.pill.active { background: #1a1a1a; color: #fff; }
-.pill.muted { color: #c0c4cc; }
+.trip-tabs { display: flex; gap: 24px; padding: 14px 16px 0; border-bottom: 1px solid #eef1f6; background: #fff; }
+.tab { color: #86909c; cursor: pointer; font-size: 14px; padding-bottom: 10px; border-bottom: 2px solid transparent; }
+.tab.active { color: #1f2329; font-weight: 600; border-bottom-color: #287dfa; }
+.day-pills { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; background: #fff; border-bottom: 1px solid #f0f2f6; scrollbar-width: none; }
+.day-pills::-webkit-scrollbar { display: none; }
+.pill { background: #f5f7fb; color: #5c6779; border-radius: 16px; padding: 6px 14px; font-size: 13px; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+.pill:hover { background: #e9f1ff; color: #287dfa; }
+.pill.active { background: linear-gradient(135deg, #4b8dff, #287dfa); color: #fff; font-weight: 600; box-shadow: 0 3px 8px rgba(40, 125, 250, 0.3); }
+.pill.muted { color: #c0c4cc; background: #fafbfc; border: 1px dashed #e5e8ee; cursor: default; }
+.pill.muted:hover { background: #fafbfc; color: #c0c4cc; }
 .day-cards { flex: 1; overflow-y: auto; padding: 16px; }
 .day-card { border-left: 4px solid #287dfa; background: #fff; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
 .day-card-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
