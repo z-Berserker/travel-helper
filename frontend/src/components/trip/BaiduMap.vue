@@ -139,18 +139,68 @@ function clearRoute() {
   routeOverlays = []
 }
 
+// ---- 地理编码：并发限流 + 本地缓存 + 城市兜底 ----
+// 百度 JS 地理编码是「账号级同时在途请求数」限额（常见 3/3），与总量无关。
+// 前端队列约束本页面在途数、缓存避免重复调用，显著降低触顶概率。
+const GEO_CONCURRENCY = 2
+let geoActive = 0
+const geoWaiters: Array<() => void> = []
+function acquireGeo(): Promise<void> {
+  if (geoActive < GEO_CONCURRENCY) { geoActive++; return Promise.resolve() }
+  return new Promise<void>((resolve) => geoWaiters.push(() => { geoActive++; resolve() }))
+}
+function releaseGeo() {
+  geoActive = Math.max(0, geoActive - 1)
+  const next = geoWaiters.shift()
+  if (next) next()
+}
+
+const GEO_CACHE_PREFIX = 'wenlv_geo_v1:'
+function readGeoCache(name: string, city: string): [number, number] | null {
+  try {
+    const raw = localStorage.getItem(GEO_CACHE_PREFIX + city + ':' + name)
+    if (!raw) return null
+    const obj = JSON.parse(raw)
+    if (obj && typeof obj.lng === 'number' && typeof obj.lat === 'number') return [obj.lng, obj.lat]
+  } catch { /* ignore */ }
+  return null
+}
+function writeGeoCache(name: string, city: string, lng: number, lat: number) {
+  try { localStorage.setItem(GEO_CACHE_PREFIX + city + ':' + name, JSON.stringify({ lng, lat })) } catch { /* ignore */ }
+}
+
+/** 地理编码失败时用城市中心点兜底（带极小偏移，避免多个失败点完全重叠） */
+function cityFallbackPoint(city: string, idx: number): BMapGL.Point | null {
+  const key = (city || '').replace(/市$/, '')
+  const c = cityCoords[key]
+  if (!c) return null
+  const off = 0.006 * (idx + 1)
+  return new BMapGL.Point(c[0] + off, c[1] + off)
+}
+
 function geocodePlace(geocoder: any, name: string, city?: string): Promise<BMapGL.Point | null> {
-  return new Promise((resolve) => {
-    let done = false
-    const finish = (pt: BMapGL.Point | null) => { if (!done) { done = true; resolve(pt) } }
-    const timer = setTimeout(() => finish(null), 4500)
-    try {
-      geocoder.getPoint(name, (pt: any) => { clearTimeout(timer); finish(pt || null) }, city)
-    } catch {
-      clearTimeout(timer)
-      finish(null)
-    }
-  })
+  const c = city || ''
+  // 1) 命中本地缓存 → 直接返回，不消耗额度
+  const cached = readGeoCache(name, c)
+  if (cached) return Promise.resolve(new BMapGL.Point(cached[0], cached[1]))
+  // 2) 未命中 → 进入并发队列（本页面同时在途 ≤ GEO_CONCURRENCY）
+  return acquireGeo().then(
+    () => new Promise<BMapGL.Point | null>((resolve) => {
+      let done = false
+      const finish = (pt: BMapGL.Point | null) => { if (!done) { done = true; releaseGeo(); resolve(pt) } }
+      const timer = setTimeout(() => finish(null), 4500)
+      try {
+        geocoder.getPoint(name, (pt: any) => {
+          clearTimeout(timer)
+          if (pt && typeof pt.lng === 'number' && typeof pt.lat === 'number') writeGeoCache(name, c, pt.lng, pt.lat)
+          finish(pt || null)
+        }, c || undefined)
+      } catch {
+        clearTimeout(timer)
+        finish(null)
+      }
+    })
+  )
 }
 
 async function drawRoute() {
@@ -167,7 +217,12 @@ async function drawRoute() {
     if (p.lng != null && p.lat != null) {
       pts.push({ name: p.name, point: new BMapGL.Point(p.lng, p.lat) })
     } else if (geocoder) {
-      const pt = await geocodePlace(geocoder, p.name, p.city || props.routeCity)
+      let pt = await geocodePlace(geocoder, p.name, p.city || props.routeCity)
+      // 失败兜底：退到城市中心点，保证不断线、不掉点
+      if (!pt) pt = cityFallbackPoint(p.city || props.routeCity, pts.length)
+      if (pt) pts.push({ name: p.name, point: pt })
+    } else {
+      const pt = cityFallbackPoint(p.city || props.routeCity, pts.length)
       if (pt) pts.push({ name: p.name, point: pt })
     }
   }
