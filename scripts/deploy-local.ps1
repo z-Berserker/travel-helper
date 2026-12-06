@@ -392,6 +392,15 @@ if (-not $mysql) {
     if ($hasSchema -and $hotels -ne '0') {
         Write-Ok "数据库已存在（酒店 $hotels 家），跳过导入"
         Write-Note '需要重建请加参数 -ResetDb（会清空数据）'
+        # 幂等增量脚本：已有库不会走全量导入，但新增表需要用 CREATE TABLE IF NOT EXISTS 补上
+        $incrementalScripts = @('16_trip_reminder.sql')
+        foreach ($name in $incrementalScripts) {
+            $incFile = Join-Path $sqlDir $name
+            if (-not (Test-Path $incFile)) { continue }
+            $code = Invoke-MySqlFile -Exe $mysql -ArgsList $mysqlArgs -Path $incFile
+            if ($code -eq 0) { Write-Ok "已执行增量脚本：$name" }
+            else { Write-Warn2 "增量脚本执行失败：$name（可手工执行）" }
+        }
     } elseif ($hasSchema -and $hotels -eq '0') {
         Write-Warn2 '检测到空库（表在但没数据），为安全起见不自动灌数据'
         Write-Note '请加参数 -ResetDb 重建：scripts\deploy-local.ps1 -ResetDb'

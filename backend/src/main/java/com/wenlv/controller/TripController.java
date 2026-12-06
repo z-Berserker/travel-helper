@@ -3,6 +3,8 @@ package com.wenlv.controller;
 import com.wenlv.common.Result;
 import com.wenlv.module.trip.entity.*;
 import com.wenlv.module.trip.service.TripService;
+import com.wenlv.module.user.entity.User;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,7 +21,17 @@ public class TripController {
     }
 
     @PostMapping
-    public Result<Trip> create(@RequestBody Trip trip) {
+    public Result<Trip> create(@RequestBody Trip trip, @AuthenticationPrincipal User user) {
+        // 未显式指定创建者时，以当前登录用户为准
+        if (user != null) {
+            if (trip.getCreatorId() == null || trip.getCreatorId() == 0) {
+                trip.setCreatorId(user.getId());
+            }
+            if (trip.getCreatorName() == null || trip.getCreatorName().isBlank()) {
+                trip.setCreatorName(user.getNickname() != null && !user.getNickname().isBlank()
+                        ? user.getNickname() : user.getUsername());
+            }
+        }
         return Result.ok(tripService.createTrip(trip));
     }
 

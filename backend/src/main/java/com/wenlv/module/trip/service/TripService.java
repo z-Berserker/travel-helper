@@ -19,16 +19,19 @@ public class TripService {
     private final TripVoteMapper voteMapper;
     private final TripChatMapper chatMapper;
     private final TripRealtimeHandler realtime;
+    private final TripReminderService reminderService;
 
     public TripService(TripMapper tripMapper, TripMemberMapper memberMapper,
                        TripItemMapper itemMapper, TripVoteMapper voteMapper,
-                       TripChatMapper chatMapper, TripRealtimeHandler realtime) {
+                       TripChatMapper chatMapper, TripRealtimeHandler realtime,
+                       TripReminderService reminderService) {
         this.tripMapper = tripMapper;
         this.memberMapper = memberMapper;
         this.itemMapper = itemMapper;
         this.voteMapper = voteMapper;
         this.chatMapper = chatMapper;
         this.realtime = realtime;
+        this.reminderService = reminderService;
     }
 
     /** 创建行程 */
@@ -54,6 +57,8 @@ public class TripService {
             member.setRole("creator");
             memberMapper.insert(member);
         }
+        // 填了出发日期时，自动生成一条出发前 1 天的提醒
+        reminderService.createDefaultStartReminder(trip);
         return trip;
     }
 
@@ -184,7 +189,7 @@ public class TripService {
                 .collect(Collectors.toList());
     }
 
-    /** 删除行程（级联清成员/景点/投票/聊天） */
+    /** 删除行程（级联清成员/景点/投票/聊天/提醒） */
     public void deleteTrip(Long tripId) {
         LambdaQueryWrapper<TripMember> mw = new LambdaQueryWrapper<>();
         mw.eq(TripMember::getTripId, tripId);

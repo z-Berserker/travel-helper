@@ -11,6 +11,7 @@
         <el-menu-item index="/ai">AI 伴游</el-menu-item>
         <el-menu-item index="/hotels">酒店排行</el-menu-item>
         <el-menu-item index="/trips">协作行程</el-menu-item>
+        <el-menu-item index="/reminders">行程提醒</el-menu-item>
         <el-menu-item index="/expenses">消费账单</el-menu-item>
         <el-menu-item v-if="isAdmin" index="/users">用户管理</el-menu-item>
         <el-menu-item index="/profile">个人中心</el-menu-item>
@@ -19,19 +20,22 @@
     <el-container>
       <el-header class="header">
         <div class="crumb">{{ currentTitle }}</div>
-        <el-dropdown @command="handleCommand">
-          <span class="user-trigger">
-            {{ auth.user?.nickname || auth.user?.username || '未登录' }}
-            <span class="role-tag" :class="{ admin: isAdmin }">{{ isAdmin ? '管理员' : '普通用户' }}</span>
-            <span class="caret">▾</span>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="profile">个人中心</el-dropdown-item>
-              <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <div class="header-right">
+          <ReminderBell />
+          <el-dropdown @command="handleCommand">
+            <span class="user-trigger">
+              {{ auth.user?.nickname || auth.user?.username || '未登录' }}
+              <span class="role-tag" :class="{ admin: isAdmin }">{{ isAdmin ? '管理员' : '普通用户' }}</span>
+              <span class="caret">▾</span>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">个人中心</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </el-header>
       <el-main class="main">
         <router-view v-slot="{ Component }">
@@ -49,6 +53,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import ReminderBell from '@/components/trip/ReminderBell.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -146,6 +151,12 @@ async function handleCommand(command: string) {
   cursor: pointer;
   color: var(--wenlv-text);
   font-size: 14px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 
 .caret {
