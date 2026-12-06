@@ -20,6 +20,14 @@ export interface PhotoMarker {
   lat: number
   city?: string
 }
+
+/** 按天路线地点（可带坐标；缺省则用地理编码解析） */
+export interface RoutePlace {
+  name: string
+  lng?: number
+  lat?: number
+  city?: string
+}
 </script>
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
@@ -30,11 +38,19 @@ const props = withDefaults(defineProps<{
   showPolyline?: boolean
   center?: { lng: number; lat: number }
   zoom?: number
+  /** 按天路线：选中某天时聚焦这些地点并连线 */
+  routePlaces?: RoutePlace[]
+  routeCity?: string
+  /** 是否按路线顺序连线（仅第一天需要；其余天只显示点位不连线） */
+  connect?: boolean
 }>(), {
   markers: () => [],
   photoMarkers: () => [],
   showPolyline: false,
-  zoom: 5
+  zoom: 5,
+  routePlaces: () => [],
+  routeCity: '',
+  connect: true
 })
 
 const emit = defineEmits<{ (e: 'photoClick', p: PhotoMarker): void }>()
@@ -113,6 +129,85 @@ function drawPolylineIfReady() {
   map.addOverlay(polyline)
 }
 
+// ---- 按天路线（聚焦当天地点 + 连线 + 路程公里数） ----
+let routeOverlays: any[] = []
+let routeRunId = 0
+
+function clearRoute() {
+  if (!map) return
+  routeOverlays.forEach((o) => { try { map!.removeOverlay(o) } catch { /* ignore */ } })
+  routeOverlays = []
+}
+
+function geocodePlace(geocoder: any, name: string, city?: string): Promise<BMapGL.Point | null> {
+  return new Promise((resolve) => {
+    let done = false
+    const finish = (pt: BMapGL.Point | null) => { if (!done) { done = true; resolve(pt) } }
+    const timer = setTimeout(() => finish(null), 4500)
+    try {
+      geocoder.getPoint(name, (pt: any) => { clearTimeout(timer); finish(pt || null) }, city)
+    } catch {
+      clearTimeout(timer)
+      finish(null)
+    }
+  })
+}
+
+async function drawRoute() {
+  if (!map) return
+  const runId = ++routeRunId
+  clearRoute()
+  const places = props.routePlaces || []
+  if (!places.length) return
+
+  const geocoder = (BMapGL as any).Geocoder ? new (BMapGL as any).Geocoder() : null
+  const pts: { name: string; point: BMapGL.Point }[] = []
+  for (const p of places) {
+    if (runId !== routeRunId || !map) return
+    if (p.lng != null && p.lat != null) {
+      pts.push({ name: p.name, point: new BMapGL.Point(p.lng, p.lat) })
+    } else if (geocoder) {
+      const pt = await geocodePlace(geocoder, p.name, p.city || props.routeCity)
+      if (pt) pts.push({ name: p.name, point: pt })
+    }
+  }
+  if (runId !== routeRunId || !map || !pts.length) return
+
+  pts.forEach((it, i) => {
+    const mk = new BMapGL.Marker(it.point)
+    map!.addOverlay(mk)
+    routeOverlays.push(mk)
+    const lb = new BMapGL.Label(`${i + 1}. ${it.name}`, { position: it.point, offset: new BMapGL.Size(10, -30) })
+    ;(lb as any).setStyle({
+      color: '#1f2329', backgroundColor: '#ffffff', border: '1px solid #287dfa',
+      borderRadius: '4px', padding: '2px 6px', fontSize: '11px'
+    })
+    map!.addOverlay(lb)
+    routeOverlays.push(lb)
+  })
+
+  if (props.connect && pts.length >= 2) {
+    const line = new BMapGL.Polyline(pts.map((p) => p.point), { strokeColor: '#287DFA', strokeWeight: 5, strokeOpacity: 0.85 })
+    map.addOverlay(line)
+    routeOverlays.push(line)
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1].point
+      const b = pts[i].point
+      const d = (map as any).getDistance(a, b) || 0
+      const mid = new BMapGL.Point((a.lng + b.lng) / 2, (a.lat + b.lat) / 2)
+      const dl = new BMapGL.Label(`${(d / 1000).toFixed(1)}km`, { position: mid, offset: new BMapGL.Size(0, 0) })
+      ;(dl as any).setStyle({
+        color: '#ffffff', backgroundColor: '#287dfa', border: 'none',
+        borderRadius: '4px', padding: '2px 6px', fontSize: '11px'
+      })
+      map.addOverlay(dl)
+      routeOverlays.push(dl)
+    }
+  }
+
+  ;(map as any).setViewport(pts.map((p) => p.point), { margins: [60, 60, 60, 60] })
+}
+
 /** 添加景点图片覆盖物（圆角照片+名称，点击触发 photoClick） */
 function addPhotoOverlay(m: any, point: BMapGL.Point, photo: PhotoMarker) {
   const Overlay = (BMapGL as any).Overlay
@@ -168,6 +263,7 @@ function initMap() {
   map.centerAndZoom(new BMapGL.Point(c.lng, c.lat), props.zoom)
   map.enableScrollWheelZoom()
   renderMarkers()
+  drawRoute()
 }
 
 onMounted(() => {
@@ -182,6 +278,7 @@ onMounted(() => {
 })
 
 watch(() => [props.markers, props.photoMarkers], () => renderMarkers(), { deep: true })
+watch(() => props.routePlaces, () => drawRoute(), { deep: true })
 </script>
 
 <style scoped>

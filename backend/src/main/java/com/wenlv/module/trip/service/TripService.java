@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenlv.common.BusinessException;
 import com.wenlv.module.trip.entity.*;
 import com.wenlv.module.trip.mapper.*;
+import com.wenlv.module.trip.ws.TripRealtimeHandler;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -17,15 +18,17 @@ public class TripService {
     private final TripItemMapper itemMapper;
     private final TripVoteMapper voteMapper;
     private final TripChatMapper chatMapper;
+    private final TripRealtimeHandler realtime;
 
     public TripService(TripMapper tripMapper, TripMemberMapper memberMapper,
                        TripItemMapper itemMapper, TripVoteMapper voteMapper,
-                       TripChatMapper chatMapper) {
+                       TripChatMapper chatMapper, TripRealtimeHandler realtime) {
         this.tripMapper = tripMapper;
         this.memberMapper = memberMapper;
         this.itemMapper = itemMapper;
         this.voteMapper = voteMapper;
         this.chatMapper = chatMapper;
+        this.realtime = realtime;
     }
 
     /** 创建行程 */
@@ -71,6 +74,7 @@ public class TripService {
             member.setRole("member");
             memberMapper.insert(member);
         }
+        realtime.publish(trip.getId(), "members");
         return trip;
     }
 
@@ -117,6 +121,7 @@ public class TripService {
         item.setOrderSeq(item.getOrderSeq() != null ? item.getOrderSeq() : 0);
         item.setCategory(item.getCategory() != null ? item.getCategory() : "attraction");
         itemMapper.insert(item);
+        realtime.publish(item.getTripId(), "items");
         return item;
     }
 
@@ -129,10 +134,12 @@ public class TripService {
             existing.setVoteType(vote.getVoteType());
             existing.setComment(vote.getComment());
             voteMapper.updateById(existing);
+            realtime.publish(vote.getTripId(), "votes");
             return existing;
         }
         vote.setVoteType(vote.getVoteType() != null ? vote.getVoteType() : "up");
         voteMapper.insert(vote);
+        realtime.publish(vote.getTripId(), "votes");
         return vote;
     }
 
@@ -143,6 +150,7 @@ public class TripService {
         chat.setUserName(userName);
         chat.setMessage(message);
         chatMapper.insert(chat);
+        realtime.publish(tripId, "chat");
         return chat;
     }
 
@@ -195,6 +203,7 @@ public class TripService {
         chatMapper.delete(cw);
 
         tripMapper.deleteById(tripId);
+        realtime.publish(tripId, "trip");
     }
 
     /** 删除候选景点（级联清其投票） */
@@ -203,6 +212,7 @@ public class TripService {
         vw.eq(TripVote::getItemId, itemId);
         voteMapper.delete(vw);
         itemMapper.deleteById(itemId);
+        realtime.publish(tripId, "items");
     }
 
     /** 重置投票：清空某行程的全部投票记录 */
@@ -210,6 +220,7 @@ public class TripService {
         LambdaQueryWrapper<TripVote> vw = new LambdaQueryWrapper<>();
         vw.eq(TripVote::getTripId, tripId);
         voteMapper.delete(vw);
+        realtime.publish(tripId, "votes");
     }
 
     /** 列出用户参与的行程 */

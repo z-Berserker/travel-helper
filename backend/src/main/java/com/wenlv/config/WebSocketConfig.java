@@ -1,23 +1,29 @@
 package com.wenlv.config;
 
+import com.wenlv.module.trip.ws.TripRealtimeHandler;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.messaging.simp.config.MessageBrokerRegistry;
-import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
-import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
-import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.EnableWebSocket;
+import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
+/**
+ * WebSocket 配置：注册行程实时通知的原生端点 /ws/trips。
+ *
+ * 客户端连上后发送 {"tripId":7} 订阅；行程发生变更时服务端推送 {"tripId":7,"type":"..."}，
+ * 前端收到后立即刷新（数据仍走 REST/JWT）。
+ */
 @Configuration
-@EnableWebSocketMessageBroker
-public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+@EnableWebSocket
+public class WebSocketConfig implements WebSocketConfigurer {
 
-    @Override
-    public void configureMessageBroker(MessageBrokerRegistry config) {
-        config.enableSimpleBroker("/topic");
-        config.setApplicationDestinationPrefixes("/app");
+    private final TripRealtimeHandler tripRealtimeHandler;
+
+    public WebSocketConfig(TripRealtimeHandler tripRealtimeHandler) {
+        this.tripRealtimeHandler = tripRealtimeHandler;
     }
 
     @Override
-    public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws/trip").setAllowedOriginPatterns("*");
+    public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+        registry.addHandler(tripRealtimeHandler, "/ws/trips").setAllowedOriginPatterns("*");
     }
 }

@@ -16,6 +16,27 @@
         </li>
       </ul>
 
+      <pre v-else-if="b.type === 'code'" class="md-code">{{ b.code }}</pre>
+
+      <div v-else-if="b.type === 'table'" class="md-table-scroll">
+        <table class="md-table">
+          <thead>
+            <tr>
+              <th v-for="(c, j) in b.headers || []" :key="j">
+                <span v-for="(t, k) in c" :key="k" class="md-tok" :class="{ bold: t.bold, code: t.code }">{{ t.text }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, ri) in b.rows || []" :key="ri">
+              <td v-for="(c, ci) in row" :key="ci">
+                <span v-for="(t, k) in c" :key="k" class="md-tok" :class="{ bold: t.bold, code: t.code }">{{ t.text }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <p v-else class="md-p">
         <span v-for="(t, j) in b.tokens" :key="j" class="md-tok" :class="{ bold: t.bold, code: t.code }">{{ t.text }}</span>
       </p>
@@ -128,5 +149,52 @@ const blocks = computed(() => parseBlocks(props.text))
   background: #eef1f6;
   border-radius: 4px;
   padding: 1px 5px;
+}
+
+.md-table-scroll {
+  overflow-x: auto;
+  margin: 6px 0 12px;
+}
+.md-table {
+  width: 100%;
+  min-width: 460px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+/* 首列（时间/项目）不换行，避免“08:3 0”这种竖排 */
+.md-table th:first-child,
+.md-table td:first-child {
+  white-space: nowrap;
+}
+.md-table th,
+.md-table td {
+  border: 1px solid #e5e7eb;
+  padding: 6px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+.md-table th {
+  background: #f5f7fa;
+  font-weight: 600;
+  color: #1f2329;
+  white-space: nowrap;
+}
+.md-table td {
+  color: #37474f;
+}
+
+.md-code {
+  margin: 6px 0 12px;
+  padding: 10px 12px;
+  background: #f6f8fa;
+  border: 1px solid #eaeef2;
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #37474f;
+  white-space: pre;
+  overflow-x: auto;
 }
 </style>

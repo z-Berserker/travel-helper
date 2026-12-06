@@ -22,7 +22,7 @@ export interface InlineToken {
 
 /** 归一化的渲染块：字段齐全，模板里不需要做联合类型收窄 */
 export interface MdBlock {
-  type: 'heading' | 'paragraph' | 'list'
+  type: 'heading' | 'paragraph' | 'list' | 'table' | 'code'
   /** 仅 heading 有效，1~6 */
   level: number
   /** 仅 list 有效 */
@@ -31,6 +31,12 @@ export interface MdBlock {
   tokens: InlineToken[]
   /** list 的每一项的行内片段 */
   items: InlineToken[][]
+  /** 仅 table 有效：表头 */
+  headers?: InlineToken[][]
+  /** 仅 table 有效：数据行 */
+  rows?: InlineToken[][][]
+  /** 仅 code 有效：原文 */
+  code?: string
 }
 
 const INLINE_RE = /\*\*([\s\S]+?)\*\*|`([^`]+)`|\*([^*\n]+)\*/g
@@ -65,12 +71,14 @@ export function stripMarkdown(src: string): string {
     .trim()
 }
 
-/** 通用块解析：给 AI 聊天气泡用 */
+/** 通用块解析：给 AI 聊天气泡用（支持标题 / 段落 / 列表 / 表格） */
 export function parseBlocks(src: string): MdBlock[] {
   const blocks: MdBlock[] = []
   const lines = String(src || '').split(/\r?\n/)
   let para: string[] = []
   let list: { ordered: boolean; items: string[] } | null = null
+  let tableRows: string[] | null = null
+  let codeLines: string[] | null = null
 
   const blank = () =>
     Object.assign({ level: 0, ordered: false, tokens: [] as InlineToken[], items: [] as InlineToken[][] })
@@ -91,9 +99,54 @@ export function parseBlocks(src: string): MdBlock[] {
     }
   }
 
+  const isTableLine = (s: string) => s.length > 2 && s.startsWith('|') && s.endsWith('|')
+  const splitCells = (s: string) => {
+    let parts = s.split('|')
+    if (parts.length && parts[0].trim() === '') parts = parts.slice(1)
+    if (parts.length && parts[parts.length - 1].trim() === '') parts = parts.slice(0, -1)
+    return parts.map((x) => x.trim())
+  }
+  const flushTable = () => {
+    if (!tableRows) return
+    const raw = tableRows
+    tableRows = null
+    const data = raw.filter((r) => {
+      const cells = splitCells(r)
+      return !(cells.length > 0 && cells.every((c) => /^[-: ]*$/.test(c)))
+    })
+    if (!data.length) return
+    const headers = splitCells(data[0]).map(parseInline)
+    const rows = data.slice(1).map((r) => splitCells(r).map(parseInline))
+    blocks.push({ ...blank(), type: 'table', headers, rows })
+  }
+
   for (const raw of lines) {
     const line = raw.replace(/\s+$/, '')
     const t = line.trim()
+    if (t.startsWith('```')) {
+      flushPara()
+      flushList()
+      flushTable()
+      if (codeLines === null) {
+        codeLines = []
+      } else {
+        blocks.push({ ...blank(), type: 'code', code: codeLines.join('\n') })
+        codeLines = null
+      }
+      continue
+    }
+    if (codeLines !== null) {
+      codeLines.push(raw)
+      continue
+    }
+    if (t && isTableLine(t)) {
+      flushPara()
+      flushList()
+      if (!tableRows) tableRows = []
+      tableRows.push(t)
+      continue
+    }
+    flushTable()
     if (!t) {
       flushPara()
       flushList()
@@ -135,22 +188,17 @@ export function parseBlocks(src: string): MdBlock[] {
       list.items.push(ol[1])
       continue
     }
-    // 表格行：降级成一行文本
-    if (/^\|.*\|$/.test(t)) {
-      flushPara()
-      flushList()
-      const cells = t.split('|').map((s) => s.trim()).filter(Boolean)
-      if (!cells.length) continue
-      if (cells.every((c) => /^[-: ]*$/.test(c))) continue
-      blocks.push({ ...blank(), type: 'paragraph', tokens: parseInline(cells.join(' · ')) })
-      continue
-    }
     flushList()
     para.push(t)
   }
 
   flushPara()
   flushList()
+  flushTable()
+  if (codeLines !== null) {
+    blocks.push({ ...blank(), type: 'code', code: codeLines.join('\n') })
+    codeLines = null
+  }
   return blocks
 }
 
@@ -223,41 +271,23 @@ export function itemIcon(label: string): string {
 /** 收尾段落的标签（出现即结束当前天，归入 tail） */
 const TAIL_LABEL_RE = /^(总预算|总费用|预算|费用合计|小结|总结|备注|预订清单|预订|温馨提示|注意事项)$/
 
-/** 行首装饰（emoji、图标、序号符号）——AI 常写 "🗓️ 第一天：..." "✅ 第1天" */
-const LEAD_DECOR_RE = /^[\s\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{FE0F}\u200D]+/u
-
-/** 天标题：第1天 / 第 一 天 / Day 1 / D1 */
-const DAY_HEAD_RES: RegExp[] = [
-  /^第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*[天日]\s*(.*)$/,
-  /^(?:Day|DAY|day)\s*([0-9]{1,2})\b\s*(.*)$/,
-  /^D\s*([0-9]{1,2})\b\s*(.*)$/,
-]
-
-/** 去掉行首装饰 + 行内加粗等标记，得到用于判断的纯文本 */
-function cleanLine(raw: string): string {
-  let s = raw.replace(/\s+$/, '').trim()
-  s = s.replace(LEAD_DECOR_RE, '')
-  s = s.replace(/^#{1,6}\s*/, '').replace(/^>\s?/, '')
-  s = s.replace(/^\d+[.、)]\s+/, '').replace(/^[-*•]\s+/, '')
-  return stripMarkdown(s).replace(/\s+/g, ' ').trim()
-}
-
 /**
- * 判断一行是不是「第X天」标题。
- * 标题一般较短、不含句号；长句里的“第一天上午……”仍按正文处理。
+ * 识别天的标题，支持：第1天 / 第 一 天 / 第1日 / Day 1 / DAY1 / D1。
+ * 返回 { num, title }，非标题行返回 null。
  */
-function matchDayHead(line: string): { dayNo: number; title: string } | null {
-  for (const re of DAY_HEAD_RES) {
-    const m = line.match(re)
-    if (!m) continue
-    const rest = (m[2] || '')
-      .replace(/^[（(][^)）]*[)）]/, '')
-      .replace(/^[：:、.·\-—|｜\/，,\s]+/, '')
-      .replace(/[：:、.·\-—|｜\/，,\s]+$/, '')
+function matchDayTitle(plain: string): { num: number; title: string } | null {
+  let m = plain.match(/^第\s*([0-9一二三四五六七八九十]{1,3})\s*[天日]\s*[：:、.·\-—]?\s*(.*)$/)
+  if (m) {
+    const title = (m[2] || '')
+      .replace(/[（(]\s*$/, '')
+      .replace(/[：:、.·\-—，,\s]+$/, '')
       .trim()
-    if (line.length > 56 || /[。；;]/.test(rest)) return null
-    return { dayNo: toDayNumber(m[1]), title: rest }
+    return { num: toDayNumber(m[1]) || 0, title }
   }
+  m = plain.match(/^day\s*([0-9]{1,2})(?![0-9])\s*[：:、.·\-—]?\s*(.*)$/i)
+  if (m) return { num: Number(m[1]), title: (m[2] || '').trim() }
+  m = plain.match(/^d\s*([0-9]{1,2})(?![0-9])\s*[：:、.·\-—]?\s*(.*)$/i)
+  if (m) return { num: Number(m[1]), title: (m[2] || '').trim() }
   return null
 }
 
@@ -272,6 +302,7 @@ export function parseItinerary(src: string): Itinerary {
   const days: ItineraryDay[] = []
   const tail: string[] = []
   let cur: ItineraryDay | null = null
+  let inFence = false
 
   const pushLoose = (s: string) => {
     if (cur) cur.notes.push(s)
@@ -280,11 +311,9 @@ export function parseItinerary(src: string): Itinerary {
   }
 
   for (const raw of String(src || '').split(/\r?\n/)) {
-    if (!raw.trim()) continue
     let line = raw.replace(/\s+$/, '').trim()
-    line = line.replace(/^#{1,6}\s*/, '').replace(/^>\s?/, '')
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) continue
-
+    if (line.startsWith('```')) { inFence = !inFence; continue }
+    if (!line || inFence) continue
     // 表格行降级
     if (/^\|.*\|$/.test(line)) {
       const cells = line.split('|').map((s) => s.trim()).filter(Boolean)
@@ -292,21 +321,22 @@ export function parseItinerary(src: string): Itinerary {
       line = cells.join(' · ')
     }
 
-    const plain = cleanLine(line)
+    // 依次去掉行首：标题号 #、引用 >、列表符号、序号、emoji 图标
+    line = line.replace(/^#{1,6}\s*/, '').replace(/^>\s?/, '')
+    line = line.replace(/^[-*•·]\s+/, '')
+    line = line.replace(/^\d+[.、)]\s+/, '')
+    line = line.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, '')
+    if (!line) continue
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) continue
+
+    const plain = stripMarkdown(line).replace(/\s+/g, ' ').trim()
     if (!plain) continue
 
-    // 1) 天标题
-    const dm = matchDayHead(plain)
-    if (dm) {
-      cur = { dayNo: dm.dayNo, title: dm.title, items: [], notes: [], summary: '' }
+    // 1) 天标题（第1天 / 第 一 天 / 第1日 / Day 1 / D1）
+    const dm = matchDayTitle(plain)
+    if (dm && dm.title.length <= 80) {
+      cur = { dayNo: dm.num, title: dm.title, items: [], notes: [], summary: '' }
       days.push(cur)
-      continue
-    }
-
-    // 1.5) 独立的收尾小标题（"## 总预算"）——直接结束当前天
-    if (TAIL_LABEL_RE.test(plain)) {
-      cur = null
-      tail.push(plain)
       continue
     }
 
@@ -330,11 +360,27 @@ export function parseItinerary(src: string): Itinerary {
     pushLoose(plain)
   }
 
-  // 兜底：整段文字里其实带了「第X天」但没被识别成标题（例如写在同一行/带长前缀），
-  // 按「第X天」切片重建，保证右侧「第一天 / 第二天…」永远能出来。
+  // 保底：整段文本里只有「第X天」这类标记、且没有独立成行时，按标记切片重建
   if (!days.length) {
-    const recovered = splitByDayMarks(String(src || ''))
-    if (recovered.days.length) return recovered
+    const re = /第\s*([0-9一二三四五六七八九十]{1,3})\s*[天日]|day\s*([0-9]{1,2})(?![0-9])|d\s*([0-9]{1,2})(?![0-9])/gi
+    const marks: { index: number; len: number; num: number }[] = []
+    let mm: RegExpExecArray | null
+    while ((mm = re.exec(src)) !== null) {
+      const num = toDayNumber(mm[1] || '') || Number(mm[2] || mm[3] || 0)
+      marks.push({ index: mm.index, len: mm[0].length, num })
+    }
+    for (let i = 0; i < marks.length; i++) {
+      const start = marks[i].index + marks[i].len
+      const end = i + 1 < marks.length ? marks[i + 1].index : String(src).length
+      const body = stripMarkdown(String(src).slice(start, end)).replace(/\s+/g, ' ').trim()
+      days.push({
+        dayNo: marks[i].num || i + 1,
+        title: '',
+        items: [],
+        notes: body ? [body] : [],
+        summary: body.slice(0, 70)
+      })
+    }
   }
 
   // 摘要：优先"景点"条目，其次第一段正文
@@ -345,53 +391,6 @@ export function parseItinerary(src: string): Itinerary {
       .trim()
     d.summary = base.length > 70 ? base.slice(0, 70) + '…' : base
   }
-
-  return { lead, days, tail }
-}
-
-/** 整段兜底切片：按「第X天 / Day X」把原文切块，再逐块解析 */
-function splitByDayMarks(src: string): Itinerary {
-  const text = String(src || '')
-  const markRe = /第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*[天日]|(?:Day|DAY)\s*([0-9]{1,2})\b/g
-  const marks: { index: number; dayNo: number }[] = []
-  let m: RegExpExecArray | null = markRe.exec(text)
-  while (m) {
-    marks.push({ index: m.index, dayNo: toDayNumber(m[1] || m[2] || '') })
-    m = markRe.exec(text)
-  }
-  if (!marks.length) return { lead: [], days: [], tail: [] }
-
-  const lead: string[] = []
-  const days: ItineraryDay[] = []
-  const tail: string[] = []
-  const before = text.slice(0, marks[0].index).trim()
-  if (before) lead.push(...before.split(/\r?\n/).map(cleanLine).filter(Boolean))
-
-  marks.forEach((mark, i) => {
-    const end = i + 1 < marks.length ? marks[i + 1].index : text.length
-    const chunk = text.slice(mark.index, end)
-    const lines = chunk.split(/\r?\n/).map((l) => cleanLine(l)).filter(Boolean)
-    if (!lines.length) return
-    const head = lines[0].replace(/^第\s*(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*[天日]/, '').replace(/^(?:Day|DAY)\s*[0-9]{1,2}\b/i, '')
-    const cur: ItineraryDay = {
-      dayNo: mark.dayNo,
-      title: head.replace(/^[：:、.·\-—|｜\/，,\s]+/, '').trim().slice(0, 40),
-      items: [],
-      notes: [],
-      summary: '',
-    }
-    for (const line of lines.slice(1)) {
-      const kv = line.match(/^([^：:]{2,8})\s*[：:]\s*([\s\S]+)$/)
-      if (kv && kv[1].length <= 8 && !/[，,。；;、]/.test(kv[1])) {
-        cur.items.push({ label: kv[1].trim(), text: kv[2].trim() })
-      } else {
-        cur.notes.push(line)
-      }
-    }
-    const base = (cur.items[0]?.text || cur.notes[0] || cur.title || '').trim()
-    cur.summary = base.length > 70 ? base.slice(0, 70) + '…' : base
-    days.push(cur)
-  })
 
   return { lead, days, tail }
 }

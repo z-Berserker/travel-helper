@@ -31,6 +31,13 @@
             size="large"
           />
         </el-form-item>
+        <el-form-item prop="inviteCode">
+          <el-input
+            v-model="form.inviteCode"
+            placeholder="邀请码（管理员要求时填写，可选）"
+            size="large"
+          />
+        </el-form-item>
         <el-button type="primary" size="large" class="submit" :loading="loading" @click="submit">
           注册并登录
         </el-button>
@@ -58,7 +65,8 @@ const form = reactive({
   username: '',
   nickname: '',
   password: '',
-  confirmPassword: ''
+  confirmPassword: '',
+  inviteCode: ''
 })
 
 const rules: FormRules = {
@@ -103,7 +111,8 @@ async function submit() {
       username: form.username.trim(),
       password: form.password,
       confirmPassword: form.confirmPassword,
-      nickname: form.nickname.trim() || undefined
+      nickname: form.nickname.trim() || undefined,
+      inviteCode: form.inviteCode.trim() || undefined
     })
     ElMessage.success('注册成功，已自动登录')
     router.push('/dashboard')

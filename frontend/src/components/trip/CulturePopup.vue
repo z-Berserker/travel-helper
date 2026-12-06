@@ -53,7 +53,7 @@
           <!-- 底部按钮 -->
           <div class="popup-actions">
             <button class="btn-add" @click="addToDest">
-              <span>＋</span> 添加至目的地
+              <span>＋</span> {{ addLabel || '添加至目的地' }}
             </button>
           </div>
         </div>
@@ -80,6 +80,8 @@ const props = defineProps<{
   visible: boolean
   photo: PhotoMarker | null
   attraction?: Attraction | null
+  /** 底部按钮文案，默认“添加至目的地” */
+  addLabel?: string
 }>()
 
 const emit = defineEmits<{

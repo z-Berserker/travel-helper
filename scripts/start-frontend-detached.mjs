@@ -33,7 +33,7 @@ const lines = [
   '@echo off',
   'setlocal',
   'cd /d "%~dp0..\\frontend"',
-  `start "wenlv-frontend" "${nodeExe}" node_modules\\vite\\bin\\vite.js --host 127.0.0.1 --port ${port}`,
+  `start "wenlv-frontend" "${nodeExe}" node_modules\\vite\\bin\\vite.js --host 0.0.0.0 --port ${port}`,
   'endlocal',
 ]
 const body = lines.join('\r\n') + '\r\n'

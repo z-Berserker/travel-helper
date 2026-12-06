@@ -24,6 +24,8 @@ export interface RegisterPayload {
   password: string
   confirmPassword: string
   nickname?: string
+  /** 邀请码：后端开启注册限制时必填 */
+  inviteCode?: string
 }
 
 export function login(data: { username: string; password: string }) {

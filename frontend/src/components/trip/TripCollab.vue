@@ -6,7 +6,7 @@
         <button class="back-btn" @click="emit('back')">← 返回</button>
         <div class="head-title-wrap">
           <h2 class="head-title">{{ trip.title }}</h2>
-          <span class="head-sub">{{ trip.city || '未定目的地' }} · {{ members.length }} 位成员</span>
+          <span class="head-sub">{{ trip.city || '未定目的地' }} · {{ members.length }} 位成员 · <span class="live" :class="{ off: !wsConnected }"><span class="live-dot"></span>{{ wsConnected ? '实时' : '同步中' }}</span></span>
         </div>
       </div>
       <div class="head-right">
@@ -25,16 +25,22 @@
           <div class="add-item-box">
             <div class="add-item-row">
               <input v-model="newItem.name" class="add-input" placeholder="景点 / 安排名称" @keydown.enter="onAddEnter" />
-              <input v-model="newItem.city" class="add-input small" placeholder="城市（选填）" />
+              <select v-model="newItem.city" class="add-input small">
+                <option value="">城市（选填）</option>
+                <option v-for="c in cityOptions" :key="c" :value="c">{{ c }}</option>
+              </select>
               <div class="day-select">
                 <span class="day-label">第</span>
                 <input v-model.number="newItem.day" class="day-num" type="number" min="1" />
                 <span class="day-label">天</span>
               </div>
             </div>
-            <button class="add-btn" :disabled="adding || !newItem.name.trim()" @click="doAddItem">
-              {{ adding ? '添加中...' : '＋ 添加候选安排' }}
-            </button>
+            <div class="add-actions">
+              <button class="add-btn" :disabled="adding || !newItem.name.trim()" @click="doAddItem">
+                {{ adding ? '添加中...' : '＋ 添加候选安排' }}
+              </button>
+              <button class="map-pick-btn" @click="openMapPicker">🗺️ 从地图选景点</button>
+            </div>
           </div>
 
           <!-- 按天分组 -->
@@ -85,33 +91,81 @@
           </div>
         </div>
 
-        <!-- 聊天 -->
+        <!-- 聊天：群聊 / 问 AI -->
         <div class="col-card chat-card">
-          <div class="col-title">💬 协作讨论</div>
-          <div class="chat-list" ref="chatBox">
-            <div v-if="!chatList.length" class="empty-hint small">还没有讨论，说点什么吧~</div>
-            <div v-for="c in chatList" :key="c.id" class="chat-msg" :class="{ me: c.userName === userName }">
-              <div class="chat-author">{{ c.userName }}</div>
-              <div class="chat-bubble">{{ c.message }}</div>
+          <div class="chat-head">
+            <div class="col-title chat-title">💬 {{ chatMode === 'ai' ? '云小游' : '协作讨论' }}</div>
+            <div class="chat-mode">
+              <button :class="{ active: chatMode === 'group' }" @click="chatMode = 'group'">群聊</button>
+              <button :class="{ active: chatMode === 'ai' }" @click="chatMode = 'ai'">问 AI</button>
             </div>
           </div>
-          <div class="chat-input-bar">
-            <input v-model="chatInput" class="chat-input" placeholder="输入消息..." @keydown.enter="onChatEnter" />
-            <button class="chat-send" :disabled="!chatInput.trim()" @click="doSendChat">发送</button>
-          </div>
+
+          <!-- 群聊 -->
+          <template v-if="chatMode === 'group'">
+            <div class="chat-list" ref="chatBox">
+              <div v-if="!chatList.length" class="empty-hint small">还没有讨论，说点什么吧~</div>
+              <div v-for="c in chatList" :key="c.id" class="chat-msg" :class="{ me: c.userName === userName }">
+                <div class="chat-author">{{ c.userName }}</div>
+                <div class="chat-bubble">{{ c.message }}</div>
+              </div>
+            </div>
+            <div class="chat-input-bar">
+              <input v-model="chatInput" class="chat-input" placeholder="输入消息..." @keydown.enter="onChatEnter" />
+              <button class="chat-send" :disabled="!chatInput.trim()" @click="doSendChat">发送</button>
+            </div>
+          </template>
+
+          <!-- 问 AI（同 AI 伴游，可自由对话） -->
+          <template v-else>
+            <div class="chat-list" ref="aiBox">
+              <div v-if="!aiChat.length" class="empty-hint small">问我任何旅行问题，比如“长沙三天怎么玩”</div>
+              <div v-for="(m, i) in aiChat" :key="i" class="chat-msg" :class="{ me: m.role === 'user', ai: m.role === 'assistant' }">
+                <div class="chat-author">{{ m.role === 'user' ? userName : '云小游' }}</div>
+                <div class="chat-bubble">
+                  <MarkdownView v-if="m.role === 'assistant' && m.content" :text="m.content" />
+                  <span v-else-if="m.role === 'assistant'" class="typing-dots"><span></span><span></span><span></span></span>
+                  <template v-else>{{ m.content }}</template>
+                </div>
+              </div>
+            </div>
+            <div class="chat-input-bar">
+              <input v-model="aiInput" class="chat-input" placeholder="问 AI 任何问题..." @keydown.enter="onAiEnter" :disabled="aiSending" />
+              <button class="chat-send" :disabled="aiSending || !aiInput.trim()" @click="doAiSend">{{ aiSending ? '…' : '发送' }}</button>
+            </div>
+          </template>
         </div>
       </div>
     </div>
+
+    <!-- 地图选景点弹窗（同配置页地图效果，点图片添加为候选安排） -->
+    <el-dialog v-model="mapVisible" title="从地图选景点 · 点击图片添加为候选安排" width="920px" class="map-picker-dialog">
+      <div class="map-picker-wrap">
+        <BaiduMap :photo-markers="photoMarkers" :zoom="5" @photo-click="onPickSpot" />
+        <CulturePopup
+          v-model:visible="cultureVisible"
+          :photo="culturePhoto"
+          :attraction="cultureAttraction"
+          add-label="添加到行程"
+          @add-to-dest="addSpotToTrip"
+        />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getTripDetail, addItem, vote, deleteItem, sendChat, getChatHistory, getConsensus,
   type Trip, type TripItem, type TripChat, type VoteStat
 } from '@/api/trip'
+import BaiduMap, { type PhotoMarker } from '@/components/trip/BaiduMap.vue'
+import CulturePopup from '@/components/trip/CulturePopup.vue'
+import { pageAttractions, getRegions, type Attraction } from '@/api/attraction'
+import { chatStream } from '@/api/ai'
+import MarkdownView from '@/components/common/MarkdownView.vue'
 
 const props = defineProps<{
   trip: Trip
@@ -133,9 +187,89 @@ const consensus = ref<TripItem[]>([])
 const chatList = ref<TripChat[]>([])
 const chatInput = ref('')
 const chatBox = ref<HTMLElement>()
+/** 聊天模式：群聊 / 问 AI */
+const chatMode = ref<'group' | 'ai'>('group')
+const aiChat = ref<{ role: 'user' | 'assistant'; content: string }[]>([])
+const aiInput = ref('')
+const aiSending = ref(false)
+const aiBox = ref<HTMLElement>()
 const adding = ref(false)
 
 const newItem = ref<{ name: string; city: string; day: number }>({ name: '', city: '', day: 1 })
+
+// ---- 城市下拉选项 ----
+const cityOptions = ref<string[]>([])
+async function loadCities() {
+  try {
+    const res = await getRegions()
+    const set = new Set<string>()
+    ;(res.data || []).forEach((r) => (r.cities || []).forEach((c) => { if (c) set.add(c) }))
+    cityOptions.value = Array.from(set).sort((a, b) => a.localeCompare(b, 'zh'))
+  } catch {
+    cityOptions.value = ['广州', '北京', '上海', '深圳', '杭州', '成都', '重庆', '西安', '长沙', '三亚', '厦门', '桂林', '丽江', '大理', '苏州', '南京', '武汉', '青岛', '昆明', '香港']
+  }
+}
+
+// ---- 地图选景点（同配置页地图效果） ----
+const mapVisible = ref(false)
+const photoMarkers = ref<PhotoMarker[]>([])
+const attractionMap = ref<Record<string, Attraction>>({})
+const cultureVisible = ref(false)
+const culturePhoto = ref<PhotoMarker | null>(null)
+const cultureAttraction = ref<Attraction | null>(null)
+let mapLoaded = false
+
+async function loadMapAttractions() {
+  if (mapLoaded) return
+  try {
+    const res = await pageAttractions({ page: 1, size: 30 })
+    const records = res.data?.records || []
+    const m: Record<string, Attraction> = {}
+    records.forEach((a) => { if (a.name) m[a.name] = a })
+    attractionMap.value = m
+    photoMarkers.value = records
+      .filter((a) => a.latitude && a.longitude && (a.coverImageSigned || a.coverImage))
+      .map((a) => ({
+        name: a.name,
+        img: a.coverImageSigned || a.coverImage || '',
+        lng: a.longitude!,
+        lat: a.latitude!,
+        city: a.city
+      }))
+    mapLoaded = true
+  } catch { /* 地图景点加载失败不影响主流程 */ }
+}
+
+function openMapPicker() {
+  mapVisible.value = true
+  loadMapAttractions()
+}
+
+/** 点地图景点图片 → 弹出文化背景卡片 */
+function onPickSpot(p: PhotoMarker) {
+  culturePhoto.value = p
+  cultureAttraction.value = attractionMap.value[p.name] || null
+  cultureVisible.value = true
+}
+
+/** 卡片“添加到行程” → 一步添加为当前天数的候选安排 */
+async function addSpotToTrip(p: PhotoMarker) {
+  const day = newItem.value.day || 1
+  try {
+    await addItem(props.trip.id, {
+      name: p.name,
+      city: p.city || undefined,
+      day,
+      orderSeq: 0,
+      category: 'attraction',
+      proposedBy: props.userName
+    })
+    ElMessage.success(`已添加「${p.name}」到第${day}天`)
+    cultureVisible.value = false
+    mapVisible.value = false
+    await reload()
+  } catch { /* 拦截器已提示 */ }
+}
 
 const groupedItems = computed(() => {
   const map = new Map<number, TripItem[]>()
@@ -197,6 +331,80 @@ async function reload() {
   await Promise.all([loadDetail(), loadConsensus(), loadChat()])
 }
 
+// ---- 真实时同步：WebSocket 推送 + 低频轮询兜底 ----
+let pollTimer: number | null = null
+let ws: WebSocket | null = null
+let wsReconnectTimer: number | null = null
+let realtimeActive = false
+const wsConnected = ref(false)
+
+function chatAtBottom(): boolean {
+  const el = chatBox.value
+  if (!el) return true
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 48
+}
+
+async function refreshSilently() {
+  try {
+    const [d, c, h] = await Promise.all([
+      getTripDetail(props.trip.id),
+      getConsensus(props.trip.id),
+      getChatHistory(props.trip.id)
+    ])
+    members.value = d.data.members || []
+    items.value = d.data.items || []
+    voteStats.value = normalizeStats(d.data.voteStats || {})
+    consensus.value = c.data || []
+    const incoming = h.data || []
+    const changed = incoming.length !== chatList.value.length ||
+      (incoming.length > 0 && chatList.value.length > 0 && incoming[incoming.length - 1].id !== chatList.value[chatList.value.length - 1].id)
+    if (changed) {
+      const atBottom = chatAtBottom()
+      chatList.value = incoming
+      if (atBottom) nextTick(() => { if (chatBox.value) chatBox.value.scrollTop = chatBox.value.scrollHeight })
+    }
+  } catch { /* 轮询失败忽略 */ }
+}
+
+function connectRealtime() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return
+  try {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+    const socket = new WebSocket(`${proto}://${location.host}/ws/trips`)
+    ws = socket
+    socket.onopen = () => {
+      wsConnected.value = true
+      socket.send(JSON.stringify({ tripId: props.trip.id }))
+    }
+    socket.onmessage = () => { refreshSilently() }
+    socket.onerror = () => { try { socket.close() } catch { /* ignore */ } }
+    socket.onclose = () => {
+      wsConnected.value = false
+      ws = null
+      if (realtimeActive) wsReconnectTimer = window.setTimeout(connectRealtime, 3000)
+    }
+  } catch { /* ignore */ }
+}
+
+function disconnectRealtime() {
+  if (wsReconnectTimer !== null) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null }
+  if (ws) { try { ws.close() } catch { /* ignore */ } ws = null }
+  wsConnected.value = false
+}
+
+function startPolling() {
+  stopPolling()
+  realtimeActive = true
+  connectRealtime()
+  // 兜底轮询：WebSocket 断开时也能更新
+  pollTimer = window.setInterval(refreshSilently, 15000)
+}
+function stopPolling() {
+  realtimeActive = false
+  if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null }
+  disconnectRealtime()
+}
+
 async function doAddItem() {
   if (!newItem.value.name.trim()) return
   adding.value = true
@@ -253,7 +461,48 @@ function onAddEnter(e: KeyboardEvent) {
   doAddItem()
 }
 
-onMounted(() => reload())
+// ---- 问 AI：与「AI 伴游」一致的自由对话（流式） ----
+function onAiEnter(e: KeyboardEvent) {
+  if (e.isComposing) return
+  doAiSend()
+}
+
+function scrollAi() {
+  nextTick(() => { if (aiBox.value) aiBox.value.scrollTop = aiBox.value.scrollHeight })
+}
+
+async function doAiSend() {
+  const text = aiInput.value.trim()
+  if (!text || aiSending.value) return
+  aiInput.value = ''
+  aiChat.value.push({ role: 'user', content: text })
+  aiChat.value.push({ role: 'assistant', content: '' })
+  const idx = aiChat.value.length - 1
+  aiSending.value = true
+  scrollAi()
+  try {
+    await chatStream({ message: text }, {
+      onChunk: (chunk) => {
+        aiChat.value[idx].content += chunk
+        scrollAi()
+      },
+      onDone: () => { aiSending.value = false; scrollAi() },
+      onError: () => { aiSending.value = false; ElMessage.error('AI 对话失败，请稍后重试') }
+    })
+  } catch {
+    aiSending.value = false
+    ElMessage.error('AI 对话失败，请稍后重试')
+  }
+}
+
+onMounted(() => {
+  reload()
+  loadCities()
+  startPolling()
+})
+onUnmounted(stopPolling)
+onActivated(startPolling)
+onDeactivated(stopPolling)
 </script>
 
 <style scoped>
@@ -265,6 +514,11 @@ onMounted(() => reload())
 .back-btn:hover { background: #f0f6ff; color: #287dfa; }
 .head-title { font-size: 20px; font-weight: 700; color: #1f2329; margin: 0; }
 .head-sub { font-size: 12px; color: #86909c; }
+.live { color: #52c41a; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.live.off { color: #faad14; }
+.live.off .live-dot { background: #faad14; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: #52c41a; animation: livepulse 1.6s infinite; }
+@keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 
 .collab-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
 .col-items, .col-side { display: flex; flex-direction: column; gap: 18px; }
@@ -282,6 +536,12 @@ onMounted(() => reload())
 .day-num { width: 40px; border: none; outline: none; text-align: center; font-size: 13px; }
 .add-btn { width: 100%; height: 36px; border: none; border-radius: 8px; background: linear-gradient(135deg, #287dfa, #4a6cf5); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 .add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.add-actions { display: flex; gap: 10px; }
+.add-actions .add-btn { flex: 1; width: auto; }
+.map-pick-btn { height: 36px; border: 1px dashed #287dfa; background: #f0f6ff; color: #287dfa; border-radius: 8px; padding: 0 14px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.map-pick-btn:hover { background: #e3eeff; }
+.map-picker-wrap { position: relative; width: 100%; height: 520px; }
+.map-picker-dialog :deep(.el-dialog__body) { padding: 0; }
 
 /* 项目列表 */
 .day-group { margin-bottom: 16px; }
@@ -316,6 +576,17 @@ onMounted(() => reload())
 
 /* 聊天 */
 .chat-card { display: flex; flex-direction: column; }
+.chat-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.chat-title { margin-bottom: 0; }
+.chat-mode { display: flex; background: #f2f3f5; border-radius: 8px; padding: 2px; }
+.chat-mode button { border: none; background: transparent; padding: 4px 12px; border-radius: 6px; font-size: 12px; color: #4e5969; cursor: pointer; }
+.chat-mode button.active { background: #fff; color: #287dfa; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.chat-msg.ai .chat-bubble { background: #f7f8fa; color: #1f2329; }
+.typing-dots { display: inline-flex; gap: 4px; align-items: center; }
+.typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: #7b5cf6; animation: dotblink 1.2s infinite both; }
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dotblink { 0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
 .chat-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
 .chat-msg { display: flex; flex-direction: column; align-items: flex-start; }
 .chat-msg.me { align-items: flex-end; }

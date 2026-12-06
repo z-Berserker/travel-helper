@@ -30,7 +30,7 @@
     <section class="chat-panel">
       <div class="chat-header">
         <div>
-          <h3 class="page-title">AI 伴游</h3>
+          <h3 class="page-title">云小游 · AI 伴游</h3>
           <p class="page-subtitle">景区路线问答 + 酒店性价比推荐 + 携程预订/外卖</p>
         </div>
         <el-button @click="newSession">清空当前会话</el-button>
@@ -38,7 +38,10 @@
 
       <div ref="listRef" class="message-list">
         <div v-for="(item, index) in messages" :key="index" class="message" :class="item.role">
-          <div class="bubble" v-if="item.content">{{ item.content }}</div>
+          <div class="bubble" v-if="item.content">
+            <MarkdownView v-if="item.role === 'assistant'" :text="item.content" />
+            <template v-else>{{ item.content }}</template>
+          </div>
           <!-- 酒店推荐卡片（持久化，刷新不丢失） -->
           <div class="hotel-cards" v-if="item.hotels && item.hotels.length">
             <div class="cards-title">🏨 为你推荐 {{ item.hotels.length }} 家性价比酒店（点击可跳携程预订）</div>
@@ -102,6 +105,7 @@ import { ElMessage } from 'element-plus'
 import { chatStream, deleteSession, listMessages, listSessions, type AiSession } from '@/api/ai'
 import { recommend, type Hotel } from '@/api/hotel'
 import { buildCtripUrl } from '@/utils/ctrip'
+import MarkdownView from '@/components/common/MarkdownView.vue'
 
 const router = useRouter()
 
@@ -282,7 +286,7 @@ onMounted(async () => {
 .message.assistant { align-items: flex-start; }
 .bubble { max-width: 72%; padding: 10px 14px; border-radius: 8px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
 .message.user .bubble { background: var(--wenlv-primary); color: #fff; }
-.message.assistant .bubble { background: #f5f7fa; color: var(--wenlv-text); }
+.message.assistant .bubble { background: #f5f7fa; color: var(--wenlv-text); white-space: normal; }
 .typing { color: var(--wenlv-muted); }
 .hotel-cards { max-width: 88%; background: #f5f7fa; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .cards-title { font-size: 13px; font-weight: 600; color: var(--wenlv-text); }

@@ -12,6 +12,7 @@ import com.wenlv.module.user.mapper.LoginLogMapper;
 import com.wenlv.security.JwtUtil;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -35,17 +36,21 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final CacheService cacheService;
+    /** 注册邀请码：非空时要求注册必须携带正确邀请码，用于公网演示挡掉陌生注册 */
+    private final String registerInviteCode;
 
     public AuthService(UserService userService,
                        LoginLogMapper loginLogMapper,
                        PasswordEncoder passwordEncoder,
                        JwtUtil jwtUtil,
-                       CacheService cacheService) {
+                       CacheService cacheService,
+                       @Value("${app.register.invite-code:}") String registerInviteCode) {
         this.userService = userService;
         this.loginLogMapper = loginLogMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.cacheService = cacheService;
+        this.registerInviteCode = registerInviteCode;
     }
 
     public LoginResponse login(LoginRequest request, HttpServletRequest httpRequest) {
@@ -68,6 +73,12 @@ public class AuthService {
     }
 
     public LoginResponse register(RegisterRequest request) {
+        if (StringUtils.hasText(registerInviteCode)) {
+            String provided = request.inviteCode() == null ? "" : request.inviteCode().trim();
+            if (!registerInviteCode.equals(provided)) {
+                throw new BusinessException(403, "注册邀请码错误，请联系管理员获取");
+            }
+        }
         if (!request.password().equals(request.confirmPassword())) {
             throw new BusinessException(400, "两次输入的密码不一致");
         }

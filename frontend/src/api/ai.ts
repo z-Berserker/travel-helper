@@ -46,44 +46,55 @@ export interface StreamCallbacks {
   onError?: (error: Error) => void
 }
 
-export async function chatStream(
-  payload: { sessionId?: number | null; message: string },
-  callbacks: StreamCallbacks
-): Promise<void> {
+/** 用户主动停止标记 */
+let userStopped = false
+
+/** 中止当前生成（供“停止”按钮使用） */
+export function abortChat() {
+  userStopped = true
+}
+
+/**
+ * 取完整回答（非流式）。
+ *
+ * 说明：百度/Spring 的 SSE 在分块时会拆散换行，导致前端拼出来的文本丢失 \n，
+ * Markdown 无法分行、表格/标题全部失效（表现为一堆 ##、|、├─ 原始符号）。
+ * 这里直接用非流式接口拿到完整 answer（保留真实换行），保证 Markdown 正常渲染。
+ */
+async function fetchAnswer(payload: { sessionId?: number | null; message: string }): Promise<string> {
   const token = localStorage.getItem('wenlv_token')
-  const response = await fetch('/api/v1/ai/chat/stream', {
+  const res = await fetch('/api/v1/ai/chat', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({ sessionId: payload.sessionId ?? null, message: payload.message })
   })
-  if (!response.ok || !response.body) {
-    callbacks.onError?.(new Error('流式请求失败'))
-    return
-  }
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder('utf-8')
-  let buffer = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) {
-      break
+  if (!res.ok) throw new Error('AI 服务异常')
+  const body = await res.json()
+  if (body.code !== 0) throw new Error(body.msg || 'AI 服务异常')
+  return body.data?.answer || ''
+}
+
+export async function chatStream(
+  payload: { sessionId?: number | null; message: string },
+  callbacks: StreamCallbacks
+): Promise<void> {
+  userStopped = false
+  try {
+    const answer = await fetchAnswer(payload)
+    if (userStopped) {
+      callbacks.onDone?.()
+      return
     }
-    buffer += decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = lines.pop() || ''
-    for (const line of lines) {
-      const trimmed = line.trim()
-      if (!trimmed.startsWith('data:')) {
-        continue
-      }
-      const data = trimmed.slice(5)
-      if (data) {
-        callbacks.onChunk(data)
-      }
+    if (answer) {
+      callbacks.onChunk(answer)
+      callbacks.onDone?.()
+    } else {
+      callbacks.onError?.(new Error('AI 服务无返回'))
     }
+  } catch (e) {
+    callbacks.onError?.(e instanceof Error ? e : new Error('AI 对话失败'))
   }
-  callbacks.onDone?.()
 }
