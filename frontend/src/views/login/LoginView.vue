@@ -2,7 +2,7 @@
   <div class="login-page">
     <div class="login-card">
       <div class="brand-block">
-        <div class="logo">觅行云小游</div>
+        <img class="logo" src="/images/icon-app.png" alt="觅行云小游" />
         <h1>觅行云小游</h1>
         <p>AI 伴游 · 景区管理 · 数据看板</p>
       </div>
@@ -107,6 +107,7 @@ async function submit() {
   height: 48px;
   margin: 0 auto 12px;
   border-radius: 12px;
+  object-fit: cover;
   background: var(--wenlv-primary);
   color: #fff;
   display: flex;

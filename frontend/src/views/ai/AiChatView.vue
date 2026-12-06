@@ -30,7 +30,7 @@
     <section class="chat-panel">
       <div class="chat-header">
         <div>
-          <h3 class="page-title">云小游 · AI 伴游</h3>
+          <h3 class="page-title"><img src="/images/icon-app.png" alt="云小游" style="width:28px;height:28px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px;" />云小游 · AI 伴游</h3>
           <p class="page-subtitle">景区路线问答 + 酒店性价比推荐 + 携程预订/外卖</p>
         </div>
         <el-button @click="newSession">清空当前会话</el-button>

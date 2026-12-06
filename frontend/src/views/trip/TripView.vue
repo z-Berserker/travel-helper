@@ -91,7 +91,7 @@
       <div v-if="leftOpen" class="gen-left" :class="{ collapsed: aiCollapsed }" :style="{ width: leftW + 'px' }">
         <div class="ai-panel-head">
           <div class="ai-head-left">
-            <span class="ai-avatar ai-avatar-bot">🧭</span>
+            <img class="ai-avatar ai-avatar-bot" src="/images/icon-app.png" alt="云小游" />
             <div class="ai-head-text">
               <div class="ai-head-title">云小游</div>
               <div class="ai-head-sub"><span class="dot" :class="{ on: !planning }"></span>{{ planning ? '思考中…' : '在线' }}</div>
@@ -106,9 +106,13 @@
         <div v-show="!aiCollapsed" class="ai-body">
           <div class="ai-messages" ref="msgBox">
             <div v-for="(msg, i) in aiMessages" :key="i" class="ai-msg" :class="msg.role">
-              <div class="ai-avatar" :class="msg.role === 'assistant' ? 'ai-avatar-bot' : 'ai-avatar-me'">
-                {{ msg.role === 'assistant' ? '🧭' : userInitial }}
-              </div>
+              <img
+                v-if="msg.role === 'assistant'"
+                class="ai-avatar ai-avatar-bot"
+                src="/images/icon-app.png"
+                alt="云小游"
+              />
+              <div v-else class="ai-avatar ai-avatar-me">{{ userInitial }}</div>
               <div class="ai-msg-body">
                 <div class="ai-msg-name">{{ msg.role === 'assistant' ? '云小游' : userName }}</div>
                 <div class="ai-bubble">
@@ -118,7 +122,7 @@
               </div>
             </div>
             <div v-if="planning" class="ai-msg assistant">
-              <div class="ai-avatar ai-avatar-bot">🧭</div>
+              <img class="ai-avatar ai-avatar-bot" src="/images/icon-app.png" alt="云小游" />
               <div class="ai-msg-body">
                 <div class="ai-msg-name">云小游</div>
                 <div class="ai-bubble loading"><span></span><span></span><span></span></div>
@@ -798,7 +802,7 @@ function addPhotoToDest(p: PhotoMarker) {
 .ai-messages { flex: 1; overflow-y: auto; padding: 16px; background: #f5f7fa; display: flex; flex-direction: column; gap: 14px; }
 .ai-msg { display: flex; gap: 10px; align-items: flex-start; }
 .ai-msg.user { flex-direction: row-reverse; }
-.ai-avatar { width: 30px; height: 30px; border-radius: 8px; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ai-avatar { width: 30px; height: 30px; border-radius: 8px; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; object-fit: cover; overflow: hidden; }
 .ai-avatar-bot { background: linear-gradient(135deg, #7b5cf6, #4a6cf5); color: #fff; }
 .ai-avatar-me { background: #e8f1ff; color: #287dfa; }
 .ai-msg-body { display: flex; flex-direction: column; max-width: 78%; min-width: 0; }

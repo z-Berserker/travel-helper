@@ -2,7 +2,7 @@
   <div class="register-page">
     <div class="register-card">
       <div class="brand-block">
-        <div class="logo">觅行云小游</div>
+        <img class="logo" src="/images/icon-app.png" alt="觅行云小游" />
         <h1>注册账号</h1>
         <p>创建账号后即可浏览景区与使用 AI 伴游</p>
       </div>
@@ -151,6 +151,7 @@ async function submit() {
   height: 48px;
   margin: 0 auto 12px;
   border-radius: 12px;
+  object-fit: cover;
   background: var(--wenlv-primary);
   color: #fff;
   display: flex;

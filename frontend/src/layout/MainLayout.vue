@@ -2,7 +2,7 @@
   <el-container class="layout">
     <el-aside width="216px" class="sidebar">
       <div class="brand">
-        <span class="brand-mark">觅行</span>
+        <img class="brand-mark" src="/images/icon-app.png" alt="觅行云小游" />
         <span class="brand-text">云小游 · AI 伴游</span>
       </div>
       <el-menu :default-active="activeMenu" router class="menu">
@@ -101,6 +101,7 @@ async function handleCommand(command: string) {
   width: 32px;
   height: 32px;
   border-radius: 8px;
+  object-fit: cover;
   background: var(--wenlv-primary);
   color: #fff;
   font-size: 12px;
