@@ -49,14 +49,30 @@
           </el-table>
         </el-card>
 
-        <!-- AA结算 -->
-        <el-card style="margin-top:12px" v-if="settlements.length">
-          <template #header><span class="card-title">🧾 AA结算建议</span></template>
-          <div v-for="(s, i) in settlements" :key="i" class="settle-row">
-            <span class="settle-from">{{ s.from }}</span>
-            <span class="settle-arrow">→</span>
-            <span class="settle-to">{{ s.to }}</span>
-            <span class="settle-amount">¥{{ s.amount.toFixed(2) }}</span>
+        <!-- AA结算：按付款人分组的最终付款方案 -->
+        <el-card style="margin-top:12px">
+          <template #header>
+            <span class="card-title">🧾 AA结算建议 <span class="settle-sub">人均应摊 ¥{{ perPersonText }} · 实时计算</span></span>
+          </template>
+          <div v-if="settleGroups.length" class="settle-groups">
+            <div v-for="g in settleGroups" :key="g.from" class="settle-person">
+              <div class="sp-head">
+                <span class="sp-name">{{ g.from }}</span>
+                <span class="sp-total">需付款 <b>¥{{ g.total.toFixed(2) }}</b></span>
+              </div>
+              <div v-for="(r, j) in g.rows" :key="j" class="sp-row">
+                <span class="sp-arrow">→</span>
+                <span class="sp-to">{{ r.to }}</span>
+                <span class="sp-amt">¥{{ r.amount.toFixed(2) }}</span>
+              </div>
+            </div>
+            <div class="settle-receivers" v-if="receiversText">
+              <span class="sr-label">💰 应收款：</span>
+              <span class="sr-text">{{ receiversText }}</span>
+            </div>
+          </div>
+          <div v-else class="settle-even">
+            ✅ 所有人已与人均应摊（¥{{ perPersonText }}）持平，无需互相转账
           </div>
         </el-card>
       </div>
@@ -97,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { addExpense, listExpenses, getSummary, getSettlements, deleteExpense, resetExpenses, type Expense, type ExpenseSummary, type Settlement } from '@/api/expense'
@@ -126,6 +142,42 @@ const categoryLabels: Record<string, string> = { ticket: '门票', hotel: '住�
 const categoryColors: Record<string, string> = { ticket: '#409eff', hotel: '#67c23a', food: '#e6a23c', transport: '#f56c6c', shopping: '#909399', other: '#c0c4cc' }
 
 function categoryLabel(cat: string) { return categoryLabels[cat] || cat }
+
+// ============ AA结算：按付款人分组，实时算出每人最终需要付给谁多少钱 ============
+// 按付款人(from)分组结算明细，并汇总每人应付总额
+const settleGroups = computed(() => {
+  const map = new Map<string, { to: string; amount: number }[]>()
+  for (const s of settlements.value) {
+    if (!s.from || s.from === s.to) continue
+    if (!map.has(s.from)) map.set(s.from, [])
+    map.get(s.from)!.push({ to: s.to, amount: Number(s.amount) || 0 })
+  }
+  return Array.from(map.entries()).map(([from, rows]) => ({
+    from,
+    total: rows.reduce((sum, r) => sum + r.amount, 0),
+    rows,
+  }))
+})
+
+// 每人收支摘要：balance = 已付 - 应摊，正=应收，负=应付，0=持平
+const balanceList = computed(() => {
+  const bal = summary.value?.balance || {}
+  return Object.entries(bal)
+    .map(([name, v]) => {
+      const b = Number(v) || 0
+      return { name, pay: b < 0 ? -b : 0, receive: b > 0 ? b : 0, even: Math.abs(b) < 0.005 }
+    })
+    .sort((x, y) => y.pay - x.pay || y.receive - x.receive || x.name.localeCompare(y.name))
+})
+
+const receiversText = computed(() =>
+  balanceList.value.filter(p => p.receive > 0).map(p => `${p.name} 收款 ¥${p.receive.toFixed(2)}`).join('、')
+)
+
+const perPersonText = computed(() => {
+  const pp = Number(summary.value?.perPerson) || 0
+  return pp.toFixed(2)
+})
 
 function renderPie() {
   if (!pieChartRef.value || !summary.value) return
@@ -228,9 +280,19 @@ watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripI
 .card-title { font-weight: bold; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .chart-box { height: 250px; }
-.settle-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f5f5f5; }
-.settle-from { font-weight: 500; color: #f56c6c; }
-.settle-arrow { color: #999; }
-.settle-to { font-weight: 500; color: #67c23a; }
-.settle-amount { margin-left: auto; font-weight: bold; color: #409eff; }
+.settle-sub { font-size: 12px; font-weight: normal; color: #909399; margin-left: 6px; }
+.settle-groups { display: flex; flex-direction: column; gap: 10px; }
+.settle-person { background: #f8f9fb; border-radius: 6px; padding: 8px 12px; }
+.sp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.sp-name { font-weight: 600; color: #f56c6c; font-size: 15px; }
+.sp-total { font-size: 13px; color: #606266; }
+.sp-total b { color: #409eff; font-size: 15px; }
+.sp-row { display: flex; align-items: center; gap: 8px; padding: 3px 0 3px 14px; }
+.sp-arrow { color: #999; }
+.sp-to { font-weight: 500; color: #67c23a; }
+.sp-amt { margin-left: auto; font-weight: bold; color: #409eff; }
+.settle-receivers { margin-top: 4px; font-size: 13px; }
+.sr-label { color: #909399; }
+.sr-text { color: #67c23a; font-weight: 500; }
+.settle-even { color: #67c23a; font-size: 14px; padding: 8px 0; text-align: center; }
 </style>
