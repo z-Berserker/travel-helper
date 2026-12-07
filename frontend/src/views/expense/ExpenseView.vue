@@ -280,9 +280,10 @@ watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripI
 .header-actions { display: flex; gap: 8px; }
 .stat-val { font-size: 24px; font-weight: bold; color: #409eff; }
 .stat-label { font-size: 13px; color: #999; margin-top: 4px; }
-.main-row { display: flex; gap: 12px; }
-.charts-col { width: 400px; flex-shrink: 0; }
-.list-col { flex: 1; }
+.main-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.charts-col { width: 400px; flex-shrink: 0; max-width: 100%; }
+/* min-width:0 允许右栏收缩到容器内,否则表格最小内容宽度会把卡片撑出视口(金额列被截断) */
+.list-col { flex: 1 1 480px; min-width: 0; }
 .card-title { font-weight: bold; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .chart-box { height: 250px; }
