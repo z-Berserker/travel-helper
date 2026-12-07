@@ -101,6 +101,59 @@ public class AmapClient {
         }
     }
 
+    /**
+     * 高德天气查询（天气预报，含未来几天）。city 传行政区划编码 adcode。
+     * 端点：/v3/weather/weatherInfo?city=adcode&extensions=all
+     */
+    public JsonNode weatherForecast(String adcode) {
+        ensureConfigured();
+        String url = BASE_URL + "/v3/weather/weatherInfo?key=" + encode(properties.getKey())
+                + "&city=" + encode(adcode) + "&extensions=all";
+        return getJson(url, "高德天气查询");
+    }
+
+    /**
+     * 地理编码：城市名 → 行政区划编码 adcode（取第一个结果的 adcode）。
+     * 端点：/v3/geocode/geo?address=城市名
+     */
+    public String adcodeOf(String city) {
+        ensureConfigured();
+        String url = BASE_URL + "/v3/geocode/geo?key=" + encode(properties.getKey())
+                + "&address=" + encode(city);
+        JsonNode root = getJson(url, "高德地理编码");
+        return root.path("geocodes").path(0).path("adcode").asText("");
+    }
+
+    /** 统一的 GET 请求 + 错误处理 */
+    private JsonNode getJson(String url, String actionName) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(
+                    request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() / 100 != 2) {
+                throw new BusinessException(500, actionName + "失败：HTTP " + response.statusCode());
+            }
+            JsonNode root = objectMapper.readTree(response.body());
+            if (!"1".equals(root.path("status").asText(""))) {
+                throw new BusinessException(500,
+                        actionName + "接口返回异常：" + root.path("info").asText(""));
+            }
+            return root;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(500, actionName + "被中断");
+        } catch (Exception e) {
+            log.error(actionName + "异常", e);
+            throw new BusinessException(500, actionName + "失败");
+        }
+    }
+
     private AmapHotel parseHotel(JsonNode poi) {
         String rating = "";
         JsonNode bizExt = poi.path("biz_ext");

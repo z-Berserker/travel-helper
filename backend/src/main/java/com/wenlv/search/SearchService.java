@@ -39,6 +39,13 @@ public interface SearchService {
             wrapper.orderByDesc(Attraction::getHeat).orderByDesc(Attraction::getId);
             return;
         }
+        // 中文文本列（名称/城市/省份）用 GBK 转换排序 ≈ 拼音序：
+        // 点“城市”后 北京/百色/包头(B) 等聚在最前，广东(G)、云南(Y) 整组相邻，而不是按 Unicode 码点乱序
+        if ("name".equals(key) || "city".equals(key) || "province".equals(key)) {
+            String dir = asc ? "ASC" : "DESC";
+            wrapper.last("ORDER BY CONVERT(`" + key + "` USING gbk) " + dir + ", heat DESC, id DESC");
+            return;
+        }
         if (asc) {
             wrapper.orderByAsc(field);
         } else {

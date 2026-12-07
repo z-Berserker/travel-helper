@@ -4,9 +4,17 @@
       <div class="page-header">
         <div>
           <h3 class="page-title">{{ attraction.name }}</h3>
-          <p class="page-subtitle">{{ attraction.city }} · {{ attraction.level }} · {{ attraction.category }}</p>
+          <p class="page-subtitle">{{ attraction.city }} · {{ attraction.level }} · {{ attraction.category }} · 评分 {{ attraction.rating }}</p>
         </div>
-        <el-button @click="router.back()">返回</el-button>
+        <div class="head-actions">
+          <el-button
+            :type="checkedIn ? 'success' : 'warning'"
+            @click="toggleCheckin"
+          >
+            {{ checkedIn ? '✅ 已打卡' : '📍 打卡' }}
+          </el-button>
+          <el-button @click="router.back()">返回</el-button>
+        </div>
       </div>
 
       <el-image
@@ -44,6 +52,42 @@
         </el-descriptions-item>
       </el-descriptions>
 
+      <!-- 评论区 -->
+      <div class="review-section">
+        <div class="review-head">
+          <h4>💬 游客评价（{{ reviews.length }}）</h4>
+        </div>
+        <div class="review-form">
+          <div class="review-form-row">
+            <span class="review-form-label">评分</span>
+            <el-rate v-model="formRating" allow-half />
+            <span class="review-form-score">{{ formRating.toFixed(1) }}</span>
+          </div>
+          <el-input
+            v-model="formContent"
+            type="textarea"
+            :rows="3"
+            maxlength="500"
+            show-word-limit
+            placeholder="分享你的游玩体验：人流量、拍照机位、避坑建议…"
+          />
+          <div class="review-form-actions">
+            <el-button type="primary" size="small" :loading="posting" :disabled="!formContent.trim()" @click="submitReview">
+              发表评价
+            </el-button>
+          </div>
+        </div>
+        <div v-if="!reviews.length" class="review-empty">还没有评价，来写下第一条吧~</div>
+        <div v-for="r in reviews" :key="r.id" class="review-item">
+          <div class="review-meta">
+            <span class="review-user">{{ r.userName }}</span>
+            <el-rate :model-value="Number(r.rating)" disabled size="small" />
+            <span class="review-time">{{ (r.createTime || '').slice(0, 10) }}</span>
+          </div>
+          <p class="review-content">{{ r.content }}</p>
+        </div>
+      </div>
+
       <!-- 实时人流量面板 -->
       <CrowdPanel :attraction-id="Number(route.params.id)" />
     </div>
@@ -53,7 +97,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { getAttraction, type Attraction } from '@/api/attraction'
+import {
+  listAttractionReviews, addAttractionReview, hasCheckedIn, checkinAttraction, cancelCheckin,
+  type AttractionReview
+} from '@/api/attraction'
 import CrowdPanel from './CrowdPanel.vue'
 
 const route = useRoute()
@@ -66,6 +115,62 @@ const previewImages = computed(() => {
   return url ? [url] : []
 })
 
+// ---- 评论区 ----
+const reviews = ref<AttractionReview[]>([])
+const formRating = ref(5)
+const formContent = ref('')
+const posting = ref(false)
+
+async function loadReviews() {
+  try {
+    const res = await listAttractionReviews(route.params.id as string)
+    reviews.value = res.data || []
+  } catch { reviews.value = [] }
+}
+
+async function submitReview() {
+  if (!formContent.value.trim()) return
+  posting.value = true
+  try {
+    await addAttractionReview(route.params.id as string, {
+      rating: formRating.value,
+      content: formContent.value.trim()
+    })
+    ElMessage.success('评价已发表')
+    formContent.value = ''
+    formRating.value = 5
+    await loadReviews()
+    // 刷新均分
+    const res = await getAttraction(route.params.id as string)
+    attraction.value = res.data
+  } catch { /* 拦截器已提示 */ } finally { posting.value = false }
+}
+
+// ---- 打卡 ----
+const checkedIn = ref(false)
+
+async function loadCheckinState() {
+  try {
+    const res = await hasCheckedIn(route.params.id as string)
+    checkedIn.value = Boolean(res.data)
+  } catch { checkedIn.value = false }
+}
+
+async function toggleCheckin() {
+  const id = route.params.id as string
+  try {
+    if (checkedIn.value) {
+      await cancelCheckin(id)
+      checkedIn.value = false
+      ElMessage.success('已取消打卡')
+    } else {
+      await checkinAttraction(id)
+      checkedIn.value = true
+      ElMessage.success('打卡成功！可在「我的足迹」查看足迹地图')
+    }
+  } catch { /* 拦截器已提示 */ }
+}
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -74,6 +179,8 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+  loadReviews()
+  loadCheckinState()
 })
 </script>
 
@@ -112,4 +219,22 @@ onMounted(async () => {
 .info {
   margin-top: 8px;
 }
+
+.head-actions { display: flex; gap: 10px; }
+
+/* ---- 评论区 ---- */
+.review-section { margin-top: 24px; border-top: 1px solid var(--wenlv-border, #e5e7eb); padding-top: 16px; }
+.review-head h4 { margin: 0 0 12px; color: var(--wenlv-text, #1f2329); }
+.review-form { background: #f7f9fc; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.review-form-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.review-form-label { font-size: 13px; color: #4e5969; }
+.review-form-score { font-size: 13px; color: #fa8c16; font-weight: 600; }
+.review-form-actions { margin-top: 10px; text-align: right; }
+.review-empty { color: #a0a8b3; font-size: 13px; padding: 16px 0; text-align: center; }
+.review-item { padding: 12px 0; border-bottom: 1px dashed #f0f2f6; }
+.review-item:last-child { border-bottom: none; }
+.review-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.review-user { font-size: 13px; font-weight: 600; color: #1f2329; }
+.review-time { font-size: 12px; color: #a0a8b3; }
+.review-content { margin: 0; font-size: 13.5px; color: #37474f; line-height: 1.7; }
 </style>
