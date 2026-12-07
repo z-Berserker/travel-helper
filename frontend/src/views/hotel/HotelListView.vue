@@ -145,7 +145,7 @@ function coverUrl(h: Hotel): string {
 async function loadRecommend() {
   loadingRecommend.value = true
   try {
-    const res = await recommend({ city: city.value || undefined, keyword: keyword.value || undefined, limit: 10 })
+    const res = await recommend({ city: cityParam.value.city, cities: cityParam.value.cities, keyword: keyword.value || undefined, limit: 10 })
     let list = res.data || []
     if (priceRange.value) {
       const [a, b] = priceRange.value.split('-').map(Number)

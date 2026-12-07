@@ -34,13 +34,14 @@ public class HotelController {
         this.hotelService = hotelService;
     }
 
-    /** 性价比推荐排行 */
+    /** 性价比推荐排行（cities：逗号分隔城市集合，选省份时由前端展开） */
     @GetMapping("/recommend")
     public Result<List<Hotel>> recommend(
             @RequestParam(required = false) String city,
+            @RequestParam(required = false) String cities,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "10") Integer limit) {
-        return Result.ok(hotelService.recommend(city, keyword, limit));
+        return Result.ok(hotelService.recommend(city, cities, keyword, limit));
     }
 
     /** 有酒店的城市列表 */
