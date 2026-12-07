@@ -52,8 +52,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import echarts from '@/utils/echarts'
 import { getCurrentCrowd, getDailyCrowd, getWeekTrend, getForecast, type CurrentCrowd, type CrowdHourData, type TrendData, type CrowdForecast } from '@/api/crowd'
 
 const props = defineProps<{ attractionId: number }>()
@@ -168,12 +168,22 @@ async function loadData() {
   renderTrendChart()
 }
 
+function handleResize() {
+  hourChart?.resize()
+  trendChart?.resize()
+}
+
 onMounted(() => {
   loadData()
-  window.addEventListener('resize', () => {
-    hourChart?.resize()
-    trendChart?.resize()
-  })
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+  hourChart?.dispose()
+  hourChart = null
+  trendChart?.dispose()
+  trendChart = null
 })
 
 watch(() => props.attractionId, () => loadData())

@@ -163,6 +163,67 @@
       </div>
     </div>
 
+    <!-- AI 行程计划：保存线路时写入的 AI 原文（第一天该干嘛第二天该干嘛） -->
+    <div v-if="trip.planMarkdown" class="col-card">
+      <div class="col-title">📋 AI 行程计划（第一天该干嘛第二天该干嘛）</div>
+      <MarkdownView :text="trip.planMarkdown" compact />
+    </div>
+    <div v-else class="col-card">
+      <div class="col-title">📋 AI 行程计划</div>
+      <div class="empty-hint small">该线路未保存 AI 规划原文；可回到规划页重新 AI 规划后保存</div>
+    </div>
+
+    <!-- 保存线路实况：行程地图 + 目的地人流/拥堵 -->
+    <div class="collab-live">
+      <div class="col-card">
+        <div class="col-title map-title">
+          🗺️ 行程地图
+          <span class="map-pills">
+            <span class="pill" :class="{ on: mapDay === 0 }" @click="mapDay = 0">总览</span>
+            <span v-for="d in mapDays" :key="d" class="pill" :class="{ on: mapDay === d }" @click="mapDay = d">第{{ d }}天</span>
+          </span>
+        </div>
+        <div class="live-map-wrap">
+          <BaiduMap :route-places="tripRoutePlaces" :connect="true" :zoom="6" />
+        </div>
+      </div>
+      <div class="col-card">
+        <div class="col-title">
+          🚦 目的地实况
+          <select v-if="cityAttractions.length" v-model="crowdId" class="crowd-select">
+            <option v-for="a in cityAttractions" :key="a.id" :value="a.id">{{ a.name }}</option>
+          </select>
+        </div>
+        <CrowdPanel v-if="crowdIdNum > 0" :attraction-id="crowdIdNum" />
+        <div v-else class="empty-hint small">该城市暂无人流数据（覆盖已录入景区）</div>
+      </div>
+      <div class="col-card">
+        <div class="col-title">🏨 酒店推荐（{{ trip.city || '目的地' }} · 携程可订）</div>
+        <div v-loading="hotelLoading">
+          <div v-for="h in hotelList" :key="h.id" class="hotel-mini" @click="bookHotel(h)">
+            <div class="hm-name">{{ h.name }}</div>
+            <div class="hm-meta">⭐{{ h.rating || '-' }} · ¥{{ h.price }}/晚 · {{ h.city }}</div>
+            <span class="hm-book">携程预订 ↗</span>
+          </div>
+          <div v-if="!hotelList.length && !hotelLoading" class="empty-hint small">暂无推荐数据</div>
+        </div>
+      </div>
+      <div class="col-card">
+        <div class="col-title">🌤️ 实时天气 & 拥堵</div>
+        <div v-if="weatherInfo" class="weather-box">
+          <div class="wx-main">
+            <span class="wx-temp">{{ weatherInfo.temperature || '-' }}°C</span>
+            <span class="wx-desc">{{ weatherInfo.weather || '-' }}</span>
+          </div>
+          <div class="wx-crowd" v-if="weatherInfo.capacity">
+            当前 {{ weatherInfo.count }}/{{ weatherInfo.capacity }} 人 · 容量利用 {{ weatherInfo.utilization }}%
+          </div>
+          <div class="wx-tip" v-if="crowdIdNum">数据来源：{{ (cityAttractions.find(a => a.id === crowdIdNum) || {}).name || '目的地景区' }}</div>
+        </div>
+        <div v-else class="empty-hint small">暂无实时天气/人流数据</div>
+      </div>
+    </div>
+
     <!-- 地图选景点弹窗（同配置页地图效果，点图片添加为候选安排） -->
     <el-dialog v-model="mapVisible" title="从地图选景点 · 点图片或城市名添加为候选安排（拉近后显示城市名）" width="920px" class="map-picker-dialog">
       <div class="map-picker-wrap">
@@ -186,12 +247,17 @@ import {
   getTripDetail, addItem, vote, deleteItem, sendChat, getChatHistory, getConsensus, updateTrip,
   type Trip, type TripItem, type TripChat, type VoteStat
 } from '@/api/trip'
-import BaiduMap, { type PhotoMarker } from '@/components/trip/BaiduMap.vue'
+import BaiduMap, { type PhotoMarker, type RoutePlace } from '@/components/trip/BaiduMap.vue'
 import CulturePopup from '@/components/trip/CulturePopup.vue'
+import CrowdPanel from '@/views/attraction/CrowdPanel.vue'
+import { recommend, type Hotel } from '@/api/hotel'
+import { buildCtripUrl } from '@/utils/ctrip'
+import { getCurrentCrowd } from '@/api/crowd'
 import { pageAttractions, type Attraction } from '@/api/attraction'
 import { chatStream } from '@/api/ai'
 import MarkdownView from '@/components/common/MarkdownView.vue'
 import { FULL_REGIONS, ALL_PLACE_NAMES, ALL_PROVINCES } from '@/utils/regions-full'
+import { parsePlanMapPoints } from '@/utils/plan-points'
 
 const props = defineProps<{
   trip: Trip
@@ -224,6 +290,92 @@ const aiBox = ref<HTMLElement>()
 const adding = ref(false)
 
 const newItem = ref<{ name: string; city: string; day: number }>({ name: '', city: '', day: 1 })
+
+// ---- 保存线路实况：行程地图 + 目的地人流/拥堵 ----
+/** 地图天数切换：0=总览（全部安排），N=只看第 N 天 */
+const mapDay = ref(0)
+/** AI 规划原文里的「地图点」清单（每天 3-5 个具体地点）——行程地图的首选数据源 */
+const planPoints = computed<Record<number, string[]>>(() => parsePlanMapPoints(props.trip.planMarkdown || ''))
+const mapDays = computed(() => {
+  const all = new Set<number>(items.value.map((it) => it.day || 1))
+  Object.keys(planPoints.value).forEach((k) => all.add(Number(k)))
+  return Array.from(all).sort((a, b) => a - b)
+})
+
+/** 行程地图点位：优先用 AI「地图点」（云小游给出的具体路线）；无原文时回退协作条目 */
+const tripRoutePlaces = computed<RoutePlace[]>(() => {
+  const seen = new Set<string>()
+  const push = (name: string, city?: string, cap = 8) => {
+    const t = (name || '').trim()
+    if (!t || t.length > 14 || /[，,。；;]/.test(t)) return
+    const key = t + '|' + (city || '')
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ name: t, city: city || props.trip.city || undefined })
+  }
+  const out: RoutePlace[] = []
+  const keys = Object.keys(planPoints.value).map(Number).sort((a, b) => a - b)
+  if (keys.length) {
+    const days = mapDay.value > 0 ? [mapDay.value] : keys
+    for (const d of days) {
+      for (const name of planPoints.value[d] || []) {
+        push(name, props.trip.city || undefined, mapDay.value > 0 ? 8 : 12)
+        if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
+      }
+      if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
+    }
+    if (out.length) return out
+  }
+  // 回退：协作条目
+  for (const it of items.value) {
+    if (mapDay.value > 0 && (it.day || 1) !== mapDay.value) continue
+    push(it.name || '', it.city || props.trip.city || undefined)
+    if (out.length >= 8) break
+  }
+  if (!out.length && props.trip.city) out.push({ name: props.trip.city, city: props.trip.city })
+  return out
+})
+
+/** 目的地城市可查人流的景区列表（用于切换） */
+const cityAttractions = ref<Attraction[]>([])
+const crowdId = ref<number | null>(null)
+const crowdIdNum = computed(() => crowdId.value ?? 0)
+
+async function loadCityAttractions() {
+  const city = props.trip.city || ''
+  if (!city) return
+  try {
+    const res = await pageAttractions({ page: 1, size: 20, city })
+    cityAttractions.value = (res.data?.records || []).filter((a) => a.id != null)
+    if (cityAttractions.value.length) crowdId.value = cityAttractions.value[0].id!
+  } catch { /* 人流数据加载失败不影响主流程 */ }
+}
+
+/** 目的地酒店推荐（携程可订，按性价比排序） */
+const hotelList = ref<Hotel[]>([])
+const hotelLoading = ref(false)
+async function loadHotels() {
+  const city = props.trip.city || ''
+  if (!city) return
+  hotelLoading.value = true
+  try {
+    const res = await recommend({ city, limit: 5 })
+    hotelList.value = res.data || []
+  } catch { hotelList.value = [] } finally { hotelLoading.value = false }
+}
+function bookHotel(h: Hotel) {
+  window.open(buildCtripUrl(h), '_blank', 'noopener')
+}
+
+/** 目的地实时天气/人流摘要（来自景区实时人流接口，随所选景区刷新） */
+const weatherInfo = ref<{ temperature?: number; weather?: string; utilization?: number; count?: number; capacity?: number } | null>(null)
+watch(crowdIdNum, async (id) => {
+  if (!id) return
+  try {
+    const res = await getCurrentCrowd(id)
+    weatherInfo.value = res.data || null
+  } catch { weatherInfo.value = null }
+}, { immediate: true })
 
 // ---- 城市下拉选项：全国省份-城市静态数据集（省份可选“全省”） ----
 const cityGroups = FULL_REGIONS
@@ -451,7 +603,9 @@ function connectRealtime() {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return
   try {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    const socket = new WebSocket(`${proto}://${location.host}/ws/trips`)
+    // 握手时后端校验查询参数中的 JWT（浏览器 WS 无法自定义请求头）
+    const token = localStorage.getItem('wenlv_token') || ''
+    const socket = new WebSocket(`${proto}://${location.host}/ws/trips?token=${encodeURIComponent(token)}`)
     ws = socket
     socket.onopen = () => {
       wsConnected.value = true
@@ -490,13 +644,13 @@ async function doAddItem() {
   if (!newItem.value.name.trim()) return
   adding.value = true
   try {
+    // proposedBy 由后端取当前登录用户，前端不传
     await addItem(props.trip.id, {
       name: newItem.value.name.trim(),
       city: newItem.value.city.trim() || undefined,
       day: newItem.value.day || 1,
       orderSeq: 0,
-      category: 'attraction',
-      proposedBy: props.userName
+      category: 'attraction'
     })
     newItem.value = { name: '', city: '', day: newItem.value.day }
     ElMessage.success('已添加')
@@ -507,7 +661,8 @@ async function doAddItem() {
 async function doVote(itemId: number, type: 'up' | 'down') {
   myVotes.value[itemId] = type
   try {
-    await vote(props.trip.id, { itemId, userName: props.userName, voteType: type })
+    // 投票人由后端取当前登录用户
+    await vote(props.trip.id, { itemId, voteType: type })
     await Promise.all([loadDetail(), loadConsensus()])
   } catch { /* ignore */ }
 }
@@ -528,7 +683,8 @@ async function doSendChat() {
   if (!msg) return
   chatInput.value = ''
   try {
-    await sendChat(props.trip.id, props.userName, msg)
+    // 发言人由后端取当前登录用户
+    await sendChat(props.trip.id, msg)
     await loadChat()
   } catch { /* ignore */ }
 }
@@ -580,6 +736,8 @@ async function doAiSend() {
 
 onMounted(() => {
   reload()
+  loadCityAttractions()
+  loadHotels()
   startPolling()
 })
 onUnmounted(stopPolling)
@@ -643,6 +801,27 @@ onDeactivated(stopPolling)
 .map-pick-btn:hover { background: #e3eeff; }
 .map-picker-wrap { position: relative; width: 100%; height: 520px; }
 .map-picker-dialog :deep(.el-dialog__body) { padding: 0; }
+
+/* 保存线路实况：行程地图 + 目的地人流 */
+.collab-live { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; align-items: start; }
+.hotel-mini { display: flex; align-items: center; gap: 10px; background: #f8f9fb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+.hotel-mini:hover { background: #f0f6ff; }
+.hotel-mini:last-child { margin-bottom: 0; }
+.hm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: #1f2329; }
+.hm-meta { flex-shrink: 0; font-size: 12px; color: #86909c; }
+.hm-book { flex-shrink: 0; font-size: 12px; color: #287dfa; }
+.weather-box { background: linear-gradient(135deg, #f0f6ff, #f5f0ff); border-radius: 10px; padding: 14px 16px; }
+.wx-main { display: flex; align-items: baseline; gap: 10px; }
+.wx-temp { font-size: 26px; font-weight: 700; color: #1f2329; }
+.wx-desc { font-size: 14px; color: #4e5969; }
+.wx-crowd { margin-top: 8px; font-size: 12.5px; color: #4e5969; }
+.wx-tip { margin-top: 6px; font-size: 11.5px; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.map-pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.map-pills .pill { padding: 2px 10px; border-radius: 12px; background: #f2f3f5; color: #4e5969; font-size: 12px; cursor: pointer; user-select: none; }
+.map-pills .pill.on { background: #287dfa; color: #fff; font-weight: 600; }
+.live-map-wrap { height: 380px; border-radius: 10px; overflow: hidden; }
+.crowd-select { margin-left: 8px; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid #e5e7eb; background: #fff; color: #1f2329; max-width: 230px; }
 
 /* 项目列表 */
 .day-group { margin-bottom: 16px; }

@@ -42,5 +42,20 @@ export default defineConfig({
         changeOrigin: true
       }
     }
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // 大体积依赖拆为独立 chunk：版本稳定、内容不变时可长期命中浏览器缓存，
+        // 业务代码改动只需重新下载小的业务 chunk
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('echarts') || id.includes('zrender')) return 'echarts'
+            if (id.includes('element-plus') || id.includes('@element-plus')) return 'element-plus'
+            return 'vendor'
+          }
+        }
+      }
+    }
   }
 })

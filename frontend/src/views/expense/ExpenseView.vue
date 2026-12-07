@@ -113,8 +113,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
-import * as echarts from 'echarts'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import echarts from '@/utils/echarts'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { addExpense, listExpenses, getSummary, getSettlements, deleteExpense, resetExpenses, type Expense, type ExpenseSummary, type Settlement } from '@/api/expense'
 import { FULL_REGIONS } from '@/utils/regions-full'
@@ -263,6 +263,12 @@ function resetAddForm() {
 }
 
 onMounted(() => loadData())
+onUnmounted(() => {
+  pieChart?.dispose()
+  pieChart = null
+  barChart?.dispose()
+  barChart = null
+})
 watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripId; loadData() } })
 </script>
 

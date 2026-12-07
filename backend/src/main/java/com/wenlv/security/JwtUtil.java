@@ -4,6 +4,8 @@ import com.wenlv.module.user.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +19,8 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtUtil.class);
+
     private final SecretKey key;
     private final long expireHours;
 
@@ -24,6 +28,10 @@ public class JwtUtil {
                    @Value("${jwt.expire-hours:12}") long expireHours) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expireHours = expireHours;
+        // 防止开发默认密钥被带上生产：使用默认值时在启动日志中醒目告警
+        if (secret.startsWith("mxyxy-demo-dev-secret")) {
+            log.warn("!! JWT 正在使用开发默认密钥，仅限本地开发。生产部署必须通过环境变量 JWT_SECRET 覆盖，否则任何人可用该密钥伪造登录态 !!");
+        }
     }
 
     public String generate(User user) {

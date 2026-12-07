@@ -59,10 +59,14 @@ public class HotelService {
     }
 
     /** 性价比推荐排行 */
-    public List<Hotel> recommend(String city, String keyword, Integer limit) {
-        List<Hotel> all = hotelMapper.selectList(buildWrapper(city, null, keyword, null, null));
+    public List<Hotel> recommend(String city, String cities, String keyword, Integer limit) {
+        List<Hotel> all = hotelMapper.selectList(buildWrapper(city, cities, keyword, null, null));
         if (all.isEmpty()) {
-            return fetchFromAmap(city, keyword, limit);
+            // 选省份（cities 集合）时没有高德回退语义，直接返回空由前端展示空态
+            if (cities == null || cities.isBlank()) {
+                return fetchFromAmap(city, keyword, limit);
+            }
+            return java.util.Collections.emptyList();
         }
         int maxSales = all.stream().mapToInt(h -> h.getSales() == null ? 0 : h.getSales()).max().orElse(1);
         double maxPrice = all.stream().map(Hotel::getPrice).filter(p -> p != null && p.compareTo(BigDecimal.ZERO) > 0)
@@ -130,8 +134,15 @@ public class HotelService {
         BigDecimal base = hotel != null && hotel.getPrice() != null && hotel.getPrice().compareTo(BigDecimal.ZERO) > 0
                 ? hotel.getPrice() : new BigDecimal("288");
         List<HotelPriceCalendar> generated = new ArrayList<>();
+        // 幂等补齐：只插入库里缺失的日期，避免并发请求重复落库
+        java.util.Set<LocalDate> existing = list == null ? java.util.Set.of() : list.stream()
+                .map(HotelPriceCalendar::getPriceDate)
+                .collect(Collectors.toSet());
         for (int i = 0; i < days; i++) {
             LocalDate date = start.plusDays(i);
+            if (existing.contains(date)) {
+                continue;
+            }
             boolean weekend = isWeekend(date);
             HotelPriceCalendar item = new HotelPriceCalendar();
             item.setHotelId(hotelId);
@@ -144,9 +155,9 @@ public class HotelService {
         try {
             // 落库失败（例如只读库）也不影响本次展示，仅用临时负值 id 保证前端 key 唯一。
             for (HotelPriceCalendar item : generated) {
-                try { priceCalendarMapper.insert(item); } catch (Exception ignored) { }
+                try { priceCalendarMapper.insert(item); } catch (Exception e) { log.debug("价格日历落库失败，仅内存展示 hotelId={} date={}", item.getHotelId(), item.getPriceDate(), e); }
             }
-        } catch (Exception ignored) { }
+        } catch (Exception e) { log.debug("价格日历生成/落库整体失败，仅返回推算数据", e); }
         List<HotelPriceCalendar> stored = priceCalendarMapper.selectList(
                 new LambdaQueryWrapper<HotelPriceCalendar>()
                         .eq(HotelPriceCalendar::getHotelId, hotelId)
@@ -156,31 +167,11 @@ public class HotelService {
         return stored != null && !stored.isEmpty() ? stored : generated;
     }
 
-    /** 评论列表。库里没有评论时返回示例评论，避免详情页显示 0 条。 */
+    /** 用户评论：只返回真实写入的评论（不再生成模板假数据），无则返回空列表 */
     public List<HotelReview> reviews(Long hotelId) {
-        List<HotelReview> list = reviewMapper.selectList(new LambdaQueryWrapper<HotelReview>()
+        return reviewMapper.selectList(new LambdaQueryWrapper<HotelReview>()
                 .eq(HotelReview::getHotelId, hotelId)
                 .orderByDesc(HotelReview::getCreateTime));
-        if (list != null && !list.isEmpty()) {
-            return list;
-        }
-        String[][] templates = {
-                {"旅行达人", "4.8", "位置不错，出行方便，房间干净整洁，服务也挺到位，下次还会考虑。"},
-                {"匿名用户", "4.6", "性价比很高，设施齐全，前台办理入住很快，整体体验超出预期。"},
-                {"商务出行", "4.7", "交通方便，周边吃饭购物都便利，隔音比想象中好，推荐。"}
-        };
-        List<HotelReview> demo = new ArrayList<>();
-        for (int i = 0; i < templates.length; i++) {
-            HotelReview review = new HotelReview();
-            review.setId(-(hotelId * 10 + i));
-            review.setHotelId(hotelId);
-            review.setUserName(templates[i][0]);
-            review.setRating(new BigDecimal(templates[i][1]));
-            review.setContent(templates[i][2]);
-            review.setCreateTime(LocalDateTime.now().minusDays(i));
-            demo.add(review);
-        }
-        return demo;
     }
 
     /** 添加评论 */
@@ -265,13 +256,14 @@ public class HotelService {
         h.setCity(a.city());
         h.setAddress(a.address());
         if (StringUtils.hasText(a.location()) && a.location().contains(",")) {
+            // 高德 location 格式为 "经度,纬度"（lng,lat），切勿颠倒
             String[] parts = a.location().split(",");
-            try { h.setLat(new BigDecimal(parts[0].trim())); } catch (Exception ignored) { }
-            if (parts.length > 1) { try { h.setLng(new BigDecimal(parts[1].trim())); } catch (Exception ignored) { } }
+            try { h.setLng(new BigDecimal(parts[0].trim())); } catch (Exception e) { log.debug("高德经度解析失败 loc={}", a.location(), e); }
+            if (parts.length > 1) { try { h.setLat(new BigDecimal(parts[1].trim())); } catch (Exception e) { log.debug("高德纬度解析失败 loc={}", a.location(), e); } }
         }
         h.setPhone(a.tel());
         if (StringUtils.hasText(a.rating())) {
-            try { h.setRating(new BigDecimal(a.rating().trim())); } catch (Exception ignored) { }
+            try { h.setRating(new BigDecimal(a.rating().trim())); } catch (Exception e) { log.debug("高德评分解析失败 rating={}", a.rating(), e); }
         }
         h.setCoverImage(a.photoUrl());
         if (StringUtils.hasText(a.photoUrl()) && a.photoUrl().startsWith("http")) {
