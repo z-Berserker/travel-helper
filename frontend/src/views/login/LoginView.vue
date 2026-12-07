@@ -26,7 +26,6 @@
       <p class="register-hint">
         还没有账号？<router-link to="/register">立即注册</router-link>
       </p>
-      <p class="hint">默认账号 admin / 123456，首次登录建议修改密码</p>
     </div>
   </div>
 </template>
@@ -45,8 +44,8 @@ const auth = useAuthStore()
 const formRef = ref<FormInstance>()
 const loading = ref(false)
 const form = reactive({
-  username: 'admin',
-  password: '123456'
+  username: '',
+  password: ''
 })
 
 const rules: FormRules = {
@@ -138,12 +137,5 @@ h1 {
   margin: 16px 0 0;
   text-align: center;
   font-size: 13px;
-}
-
-.hint {
-  margin: 18px 0 0;
-  text-align: center;
-  color: var(--wenlv-muted);
-  font-size: 12px;
 }
 </style>

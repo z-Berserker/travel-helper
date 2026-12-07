@@ -147,6 +147,24 @@ public class AuthService {
         }
     }
 
+    /**
+     * 账户注销：普通用户可自行注销，管理员不可注销。
+     * 注销后账号逻辑删除（管理员用户列表不再显示、登录立即失效），
+     * 用户名被释放可供重新注册，名下业务数据一并清理。
+     */
+    public void deactivate(User currentUser) {
+        String username = currentUser.getUsername();
+        if (username != null && RESERVED_USERNAMES.contains(username.toLowerCase())) {
+            throw new BusinessException(400, "管理员账号不可注销");
+        }
+        if (userService.findRoleCodes(currentUser.getId()).contains("ADMIN")) {
+            throw new BusinessException(400, "管理员账号不可注销");
+        }
+        String nickname = StringUtils.hasText(currentUser.getNickname())
+                ? currentUser.getNickname() : currentUser.getUsername();
+        userService.deactivateUser(currentUser.getId(), nickname);
+    }
+
     private void saveLog(User user, String username, boolean success, String message,
                          HttpServletRequest request) {
         LoginLog log = new LoginLog();

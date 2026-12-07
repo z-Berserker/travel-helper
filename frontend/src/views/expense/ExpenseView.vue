@@ -54,12 +54,17 @@
           <template #header>
             <span class="card-title">🧾 AA结算建议 <span class="settle-sub">人均应摊 ¥{{ perPersonText }} · 实时计算</span></span>
           </template>
-          <div v-if="settlements.length" class="settle-list">
-            <div v-for="(s, i) in settlements" :key="i" class="sp-row sp-row-single">
-              <span class="sp-name">{{ s.from }}</span>
-              <span class="sp-arrow">→</span>
-              <span class="sp-to">{{ s.to }}</span>
-              <span class="sp-amt">¥{{ Number(s.amount).toFixed(2) }}</span>
+          <div v-if="settleGroups.length" class="settle-groups">
+            <div v-for="g in settleGroups" :key="g.from" class="settle-person">
+              <div class="sp-head">
+                <span class="sp-name">{{ g.from }}</span>
+                <span class="sp-total">需付款 <b>¥{{ g.total.toFixed(2) }}</b></span>
+              </div>
+              <div v-for="(r, j) in g.rows" :key="j" class="sp-row">
+                <span class="sp-arrow">→</span>
+                <span class="sp-to">{{ r.to }}</span>
+                <span class="sp-amt">¥{{ r.amount.toFixed(2) }}</span>
+              </div>
             </div>
             <div class="settle-receivers" v-if="receiversText">
               <span class="sr-label">💰 应收款：</span>
@@ -138,7 +143,22 @@ const categoryColors: Record<string, string> = { ticket: '#409eff', hotel: '#67c
 
 function categoryLabel(cat: string) { return categoryLabels[cat] || cat }
 
-// ============ AA结算：实时算出每人最终需要付给谁多少钱 ============
+// ============ AA结算：按付款人分组，实时算出每人最终需要付给谁多少钱 ============
+// 按付款人(from)分组结算明细，并汇总每人应付总额
+const settleGroups = computed(() => {
+  const map = new Map<string, { to: string; amount: number }[]>()
+  for (const s of settlements.value) {
+    if (!s.from || s.from === s.to) continue
+    if (!map.has(s.from)) map.set(s.from, [])
+    map.get(s.from)!.push({ to: s.to, amount: Number(s.amount) || 0 })
+  }
+  return Array.from(map.entries()).map(([from, rows]) => ({
+    from,
+    total: rows.reduce((sum, r) => sum + r.amount, 0),
+    rows,
+  }))
+})
+
 // 每人收支摘要：balance = 已付 - 应摊，正=应收，负=应付，0=持平
 const balanceList = computed(() => {
   const bal = summary.value?.balance || {}
@@ -260,17 +280,20 @@ watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripI
 .header-actions { display: flex; gap: 8px; }
 .stat-val { font-size: 24px; font-weight: bold; color: #409eff; }
 .stat-label { font-size: 13px; color: #999; margin-top: 4px; }
-.main-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.charts-col { width: 400px; flex-shrink: 0; max-width: 100%; }
-/* min-width:0 允许右栏收缩到容器内,否则表格最小内容宽度会把卡片撑出视口(金额列被截断) */
-.list-col { flex: 1 1 480px; min-width: 0; }
+.main-row { display: flex; gap: 12px; }
+.charts-col { width: 400px; flex-shrink: 0; }
+.list-col { flex: 1; }
 .card-title { font-weight: bold; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .chart-box { height: 250px; }
 .settle-sub { font-size: 12px; font-weight: normal; color: #909399; margin-left: 6px; }
-.settle-list { display: flex; flex-direction: column; gap: 8px; }
-.sp-row { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #f8f9fb; border-radius: 6px; }
+.settle-groups { display: flex; flex-direction: column; gap: 10px; }
+.settle-person { background: #f8f9fb; border-radius: 6px; padding: 8px 12px; }
+.sp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .sp-name { font-weight: 600; color: #f56c6c; font-size: 15px; }
+.sp-total { font-size: 13px; color: #606266; }
+.sp-total b { color: #409eff; font-size: 15px; }
+.sp-row { display: flex; align-items: center; gap: 8px; padding: 3px 0 3px 14px; }
 .sp-arrow { color: #999; }
 .sp-to { font-weight: 500; color: #67c23a; }
 .sp-amt { margin-left: auto; font-weight: bold; color: #409eff; }

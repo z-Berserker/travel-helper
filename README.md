@@ -110,7 +110,7 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1
 | 前端 | <http://localhost:5173/> |
 | 后端 | <http://localhost:8080> |
 | 接口文档 | <http://localhost:8080/doc.html> |
-| 默认账号 | `admin / 123456` |
+| 默认账号 | 系统不内置管理员账号；已有管理员可直接登录，普通用户请注册 |
 
 ### 5. 密钥与能力对照（**不填也能跑**，只是对应能力降级）
 
@@ -195,7 +195,7 @@ docker compose -f docker/docker-compose.yml up --build -d
 | 接口文档 | <http://localhost:8080/doc.html> |
 | MySQL | localhost:3306 |
 
-默认账号：`admin / 123456`
+系统不内置默认管理员账号；数据库中已有的管理员账号可直接登录，普通用户请注册使用。
 
 ### 4. 自动初始化说明
 
