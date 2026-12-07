@@ -56,15 +56,24 @@
           </template>
           <div v-if="settleGroups.length" class="settle-groups">
             <div v-for="g in settleGroups" :key="g.from" class="settle-person">
-              <div class="sp-head">
+              <!-- 只欠一个人时合并为一行：a → b ¥xx（更直观） -->
+              <div v-if="g.rows.length === 1" class="sp-row sp-row-single">
                 <span class="sp-name">{{ g.from }}</span>
-                <span class="sp-total">需付款 <b>¥{{ g.total.toFixed(2) }}</b></span>
-              </div>
-              <div v-for="(r, j) in g.rows" :key="j" class="sp-row">
                 <span class="sp-arrow">→</span>
-                <span class="sp-to">{{ r.to }}</span>
-                <span class="sp-amt">¥{{ r.amount.toFixed(2) }}</span>
+                <span class="sp-to">{{ g.rows[0].to }}</span>
+                <span class="sp-amt">¥{{ g.rows[0].amount.toFixed(2) }}</span>
               </div>
+              <template v-else>
+                <div class="sp-head">
+                  <span class="sp-name">{{ g.from }}</span>
+                  <span class="sp-total">需付款 <b>¥{{ g.total.toFixed(2) }}</b></span>
+                </div>
+                <div v-for="(r, j) in g.rows" :key="j" class="sp-row">
+                  <span class="sp-arrow">→</span>
+                  <span class="sp-to">{{ r.to }}</span>
+                  <span class="sp-amt">¥{{ r.amount.toFixed(2) }}</span>
+                </div>
+              </template>
             </div>
             <div class="settle-receivers" v-if="receiversText">
               <span class="sr-label">💰 应收款：</span>
@@ -295,6 +304,8 @@ watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripI
 .sp-total { font-size: 13px; color: #606266; }
 .sp-total b { color: #409eff; font-size: 15px; }
 .sp-row { display: flex; align-items: center; gap: 8px; padding: 3px 0 3px 14px; }
+/* 单收款人一行式：与多收款人明细行不同，无需缩进 */
+.sp-row-single { padding-left: 0; }
 .sp-arrow { color: #999; }
 .sp-to { font-weight: 500; color: #67c23a; }
 .sp-amt { margin-left: auto; font-weight: bold; color: #409eff; }
