@@ -125,7 +125,11 @@ const cityParam = computed(() => {
   const v = city.value || ''
   if (!v) return { city: undefined as string | undefined, cities: undefined as string | undefined }
   if (isProvince(v)) {
-    return { city: undefined as string | undefined, cities: FULL_REGIONS.find(g => g.province === v)?.cities.join(',') || undefined }
+    // 直辖市/特别行政区（北京、天津、上海、重庆、香港、澳门）无下属城市列表：
+    // cities 拼出空串时回退为该省市本身的 city 精确查询，否则会丢失过滤条件变成全库推荐
+    const cities = FULL_REGIONS.find(g => g.province === v)?.cities.filter(c => c && c.trim()).join(',') || ''
+    if (cities) return { city: undefined as string | undefined, cities }
+    return { city: v, cities: undefined as string | undefined }
   }
   return { city: v, cities: undefined as string | undefined }
 })
