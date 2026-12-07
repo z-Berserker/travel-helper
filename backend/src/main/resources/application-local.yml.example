@@ -1,0 +1,42 @@
+# 【本地配置模板】— 本文件不含任何真实密钥，可以安全提交
+#
+# 用法（二选一）：
+#   1) 推荐：直接运行脚本，会自动从本模板生成 backend/config/application-local.yml
+#        powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1
+#   2) 手工：复制本文件为 backend/src/main/resources/application-local.yml 后填值
+#
+# 所有真实值都来自环境变量（scripts/.env.local），本文件只做 ${VAR:默认值} 映射。
+# 端口/库名如需改动，改这里的默认值即可。
+
+spring:
+  datasource:
+    dynamic:
+      datasource:
+        # 连接名：文旅用户信息（登录、用户、收藏）
+        user:
+          url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/wenlv_user_info?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          username: ${DB_USERNAME:root}
+          password: ${DB_PASSWORD:}
+        # 连接名：文旅景区数据（景区、酒店、行程、协同）
+        tourism:
+          url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/wenlv_tourism?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          username: ${DB_USERNAME:root}
+          password: ${DB_PASSWORD:}
+
+storage:
+  local-path: .data/uploads
+  public-prefix: /uploads
+
+# AI 伴游（不填 key 时接口返回中文降级提示，不会 500）
+llm:
+  api-key: ${LLM_API_KEY:}
+  base-url: ${LLM_BASE_URL:}
+  model: ${LLM_MODEL:deepseek-v4.1-flash-1017}
+
+# 高德地图 Web 服务 Key（仅用于批量抓取酒店数据，不填不影响前台展示）
+amap:
+  key: ${AMAP_KEY:}
+
+# 美团旅行助手 Token（仅用于刷新酒店参考价，不填不影响前台展示）
+meituan:
+  token: ${MEITUAN_TOKEN:}

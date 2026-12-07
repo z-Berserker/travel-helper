@@ -1,0 +1,45 @@
+# 统一换行符，禁止 CRLF/LF 混用导致“整文件全删全增”的假变更
+# 规则：仓库内一律存 LF；签出到工作区时按下面的规则决定
+# 出现这种情况的原因：Windows 上 core.autocrlf 设置不一致（本仓库为 false）
+* text=auto eol=lf
+
+# Windows 批处理必须 CRLF，否则 cmd 解析 goto/label 会出错
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# 图片/字体/压缩包等二进制，禁止任何转换（否则会损坏文件）
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.webp binary
+*.bmp binary
+*.ico binary
+*.jar binary
+*.zip binary
+*.pdf binary
+*.mp4 binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+
+# 文本类（明确标注，避免被 auto 误判为二进制）
+*.java text
+*.ts text
+*.vue text
+*.js text
+*.mjs text
+*.py text
+*.sql text
+*.md text
+*.yml text
+*.yaml text
+*.xml text
+*.json text
+*.html text
+*.css text
+*.svg text
+*.sh text eol=lf

@@ -1,0 +1,887 @@
+<template>
+  <div class="collab-page" v-loading="loading">
+    <!-- 顶部栏 -->
+    <div class="collab-head">
+      <div class="head-left">
+        <button class="back-btn" @click="emit('back')">← 返回</button>
+        <div class="head-title-wrap">
+          <h2 class="head-title">{{ trip.title }}</h2>
+          <span class="head-sub">{{ trip.city || '未定目的地' }} · {{ members.length }} 位成员 · <span class="role-badge">{{ isAdmin ? '管理员' : '普通用户' }}</span> · <span class="live" :class="{ off: !wsConnected }"><span class="live-dot"></span>{{ wsConnected ? '实时' : '同步中' }}</span></span>
+        </div>
+      </div>
+      <div class="head-right">
+        <el-button @click="reload">刷新</el-button>
+        <el-button type="primary" @click="emit('share')">🔗 分享邀请好友</el-button>
+      </div>
+    </div>
+
+    <div class="collab-grid">
+      <!-- 左：行程项目 -->
+      <div class="col-items">
+        <div class="col-card">
+          <div class="col-title">🗺️ 行程安排（协作编辑）</div>
+
+          <!-- 出发日期：提醒功能依赖；未设置时提示补填，首次补填自动生成出发提醒 -->
+          <div class="date-row">
+            <span class="date-label">🛫 出发日期</span>
+            <input type="date" class="date-input" :value="trip.startDate || ''" @change="onStartDateChange" />
+            <span v-if="!trip.startDate" class="date-hint">未设置 · 补填后自动生成出发提醒</span>
+          </div>
+
+          <!-- 添加项目 -->
+          <div class="add-item-box">
+            <div class="add-item-row">
+              <div class="add-input-wrap">
+                <input
+                  v-model="newItem.name"
+                  class="add-input"
+                  placeholder="景点 / 安排名称"
+                  @keydown.enter="onAddEnter"
+                  @focus="nameSuggOpen = true"
+                  @blur="blurNameSugg"
+                />
+                <div v-if="nameSuggOpen && nameSuggs.length" class="sugg-pop">
+                  <div v-for="(s, i) in nameSuggs" :key="s.label + i" class="sugg-item" @mousedown.prevent="pickNameSugg(s)">
+                    <span class="sugg-name">{{ s.label }}</span>
+                    <span v-if="s.sub" class="sugg-sub">{{ s.sub }}</span>
+                  </div>
+                </div>
+              </div>
+              <select v-model="newItem.city" class="add-input small">
+                <option value="">城市（选填）</option>
+                <optgroup v-for="g in cityGroups" :key="g.province" :label="g.province">
+                  <option :value="g.province">{{ g.province }}（全省）</option>
+                  <option v-for="c in g.cities" :key="c" :value="c">{{ c }}</option>
+                </optgroup>
+              </select>
+              <div class="day-select">
+                <span class="day-label">第</span>
+                <input v-model.number="newItem.day" class="day-num" type="number" min="1" />
+                <span class="day-label">天</span>
+              </div>
+            </div>
+            <div class="add-actions">
+              <button class="add-btn" :disabled="adding || !newItem.name.trim()" @click="doAddItem">
+                {{ adding ? '添加中...' : '＋ 添加候选安排' }}
+              </button>
+              <button class="map-pick-btn" @click="openMapPicker">🗺️ 从地图选景点</button>
+            </div>
+          </div>
+
+          <!-- 按天分组 -->
+          <div v-if="!groupedItems.length" class="empty-hint">还没有行程安排，添加第一个吧~</div>
+          <div v-for="group in groupedItems" :key="group.day" class="day-group">
+            <div class="day-group-title">第{{ group.day }}天</div>
+            <div v-for="item in group.items" :key="item.id" class="item-row">
+              <div class="item-main">
+                <div class="item-name">{{ item.name }}</div>
+                <div class="item-meta">
+                  <span v-if="item.city">{{ item.city }}</span>
+                  <span v-if="item.proposedBy" class="proposer">由 {{ item.proposedBy }} 提议</span>
+                  <span class="cat-tag" v-if="item.category && item.category !== 'attraction'">{{ item.category }}</span>
+                </div>
+              </div>
+              <div class="item-vote">
+                <button class="vote-btn up" :class="{ active: votedUp(item.id) }" @click="doVote(item.id, 'up')">
+                  👍 {{ stat(item.id).up }}
+                </button>
+                <button class="vote-btn down" :class="{ active: votedDown(item.id) }" @click="doVote(item.id, 'down')">
+                  👎 {{ stat(item.id).down }}
+                </button>
+                <button class="del-btn" title="删除" @click="doDeleteItem(item.id)">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：成员 + 共识 + 聊天 -->
+      <div class="col-side">
+        <!-- 成员 -->
+        <div class="col-card">
+          <div class="col-title">👥 成员</div>
+          <div class="member-list">
+            <span v-for="m in members" :key="m.userName" class="member-chip" :class="{ me: m.userName === userName, creator: m.role === 'creator' }">
+              {{ m.userName }}<span v-if="m.userName === userName" class="role-badge">{{ isAdmin ? '管理员' : '普通用户' }}</span><span v-if="m.role === 'creator'" class="crown">👑</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 共识推荐 -->
+        <div class="col-card">
+          <div class="col-title">⭐ 全员共识</div>
+          <div v-if="!consensus.length" class="empty-hint small">暂无全员赞同的安排</div>
+          <div v-for="c in consensus" :key="c.id" class="consensus-item">
+            第{{ c.day }}天 · {{ c.name }}
+          </div>
+        </div>
+
+        <!-- 聊天：群聊 / 问 AI -->
+        <div class="col-card chat-card">
+          <div class="chat-head">
+            <div class="col-title chat-title">💬 {{ chatMode === 'ai' ? '云小游' : '协作讨论' }}</div>
+            <div class="chat-mode">
+              <button :class="{ active: chatMode === 'group' }" @click="chatMode = 'group'">群聊</button>
+              <button :class="{ active: chatMode === 'ai' }" @click="chatMode = 'ai'">问 AI</button>
+            </div>
+          </div>
+
+          <!-- 群聊 -->
+          <template v-if="chatMode === 'group'">
+            <div class="chat-list" ref="chatBox">
+              <div v-if="!chatList.length" class="empty-hint small">还没有讨论，说点什么吧~</div>
+              <div v-for="c in chatList" :key="c.id" class="chat-msg" :class="{ me: c.userName === userName }">
+                <div class="chat-author">{{ c.userName }}<span v-if="c.userName === userName" class="me-tag">（我）</span></div>
+                <div class="chat-bubble">{{ c.message }}</div>
+              </div>
+            </div>
+            <div class="chat-input-bar">
+              <input v-model="chatInput" class="chat-input" placeholder="输入消息..." @keydown.enter="onChatEnter" />
+              <button class="chat-send" :disabled="!chatInput.trim()" @click="doSendChat">发送</button>
+            </div>
+          </template>
+
+          <!-- 问 AI（同 AI 伴游，可自由对话） -->
+          <template v-else>
+            <div class="chat-list" ref="aiBox">
+              <div v-if="!aiChat.length" class="empty-hint small">问我任何旅行问题，比如“长沙三天怎么玩”</div>
+              <div v-for="(m, i) in aiChat" :key="i" class="chat-msg" :class="{ me: m.role === 'user', ai: m.role === 'assistant' }">
+                <div class="chat-author">{{ m.role === 'user' ? userName : '云小游' }}</div>
+                <div class="chat-bubble">
+                  <MarkdownView v-if="m.role === 'assistant' && m.content" :text="m.content" />
+                  <span v-else-if="m.role === 'assistant'" class="typing-dots"><span></span><span></span><span></span></span>
+                  <template v-else>{{ m.content }}</template>
+                </div>
+              </div>
+            </div>
+            <div class="chat-input-bar">
+              <input v-model="aiInput" class="chat-input" placeholder="问 AI 任何问题..." @keydown.enter="onAiEnter" :disabled="aiSending" />
+              <button class="chat-send" :disabled="aiSending || !aiInput.trim()" @click="doAiSend">{{ aiSending ? '…' : '发送' }}</button>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI 行程计划：保存线路时写入的 AI 原文（第一天该干嘛第二天该干嘛） -->
+    <div v-if="trip.planMarkdown" class="col-card">
+      <div class="col-title">📋 AI 行程计划（第一天该干嘛第二天该干嘛）</div>
+      <MarkdownView :text="trip.planMarkdown" compact />
+    </div>
+    <div v-else class="col-card">
+      <div class="col-title">📋 AI 行程计划</div>
+      <div class="empty-hint small">该线路未保存 AI 规划原文；可回到规划页重新 AI 规划后保存</div>
+    </div>
+
+    <!-- 保存线路实况：行程地图 + 目的地人流/拥堵 -->
+    <div class="collab-live">
+      <div class="col-card">
+        <div class="col-title map-title">
+          🗺️ 行程地图
+          <span class="map-pills">
+            <span class="pill" :class="{ on: mapDay === 0 }" @click="mapDay = 0">总览</span>
+            <span v-for="d in mapDays" :key="d" class="pill" :class="{ on: mapDay === d }" @click="mapDay = d">第{{ d }}天</span>
+          </span>
+        </div>
+        <div class="live-map-wrap">
+          <BaiduMap :route-places="tripRoutePlaces" :connect="true" :zoom="6" />
+        </div>
+      </div>
+      <div class="col-card">
+        <div class="col-title">
+          🚦 目的地实况
+          <select v-if="cityAttractions.length" v-model="crowdId" class="crowd-select">
+            <option v-for="a in cityAttractions" :key="a.id" :value="a.id">{{ a.name }}</option>
+          </select>
+        </div>
+        <CrowdPanel v-if="crowdIdNum > 0" :attraction-id="crowdIdNum" />
+        <div v-else class="empty-hint small">该城市暂无人流数据（覆盖已录入景区）</div>
+      </div>
+      <div class="col-card">
+        <div class="col-title">🏨 酒店推荐（{{ trip.city || '目的地' }} · 携程可订）</div>
+        <div v-loading="hotelLoading">
+          <div v-for="h in hotelList" :key="h.id" class="hotel-mini" @click="bookHotel(h)">
+            <div class="hm-name">{{ h.name }}</div>
+            <div class="hm-meta">⭐{{ h.rating || '-' }} · ¥{{ h.price }}/晚 · {{ h.city }}</div>
+            <span class="hm-book">携程预订 ↗</span>
+          </div>
+          <div v-if="!hotelList.length && !hotelLoading" class="empty-hint small">暂无推荐数据</div>
+        </div>
+      </div>
+      <div class="col-card">
+        <div class="col-title">🌤️ 实时天气 & 拥堵</div>
+        <div v-if="weatherInfo" class="weather-box">
+          <div class="wx-main">
+            <span class="wx-temp">{{ weatherInfo.temperature || '-' }}°C</span>
+            <span class="wx-desc">{{ weatherInfo.weather || '-' }}</span>
+          </div>
+          <div class="wx-crowd" v-if="weatherInfo.capacity">
+            当前 {{ weatherInfo.count }}/{{ weatherInfo.capacity }} 人 · 容量利用 {{ weatherInfo.utilization }}%
+          </div>
+          <div class="wx-tip" v-if="crowdIdNum">数据来源：{{ (cityAttractions.find(a => a.id === crowdIdNum) || {}).name || '目的地景区' }}</div>
+        </div>
+        <div v-else class="empty-hint small">暂无实时天气/人流数据</div>
+      </div>
+    </div>
+
+    <!-- 地图选景点弹窗（同配置页地图效果，点图片添加为候选安排） -->
+    <el-dialog v-model="mapVisible" title="从地图选景点 · 点图片或城市名添加为候选安排（拉近后显示城市名）" width="920px" class="map-picker-dialog">
+      <div class="map-picker-wrap">
+        <BaiduMap :photo-markers="photoMarkers" :pick-cities="pickerCityList" :zoom="5" @photo-click="onPickSpot" @city-pick="onPickCity" />
+        <CulturePopup
+          v-model:visible="cultureVisible"
+          :photo="culturePhoto"
+          :attraction="cultureAttraction"
+          add-label="添加到行程"
+          @add-to-dest="addSpotToTrip"
+        />
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated, nextTick, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  getTripDetail, addItem, vote, deleteItem, sendChat, getChatHistory, getConsensus, updateTrip,
+  type Trip, type TripItem, type TripChat, type VoteStat
+} from '@/api/trip'
+import BaiduMap, { type PhotoMarker, type RoutePlace } from '@/components/trip/BaiduMap.vue'
+import CulturePopup from '@/components/trip/CulturePopup.vue'
+import CrowdPanel from '@/views/attraction/CrowdPanel.vue'
+import { recommend, type Hotel } from '@/api/hotel'
+import { buildCtripUrl } from '@/utils/ctrip'
+import { getCurrentCrowd } from '@/api/crowd'
+import { pageAttractions, type Attraction } from '@/api/attraction'
+import { chatStream } from '@/api/ai'
+import MarkdownView from '@/components/common/MarkdownView.vue'
+import { FULL_REGIONS, ALL_PLACE_NAMES, ALL_PROVINCES } from '@/utils/regions-full'
+import { parsePlanMapPoints } from '@/utils/plan-points'
+
+const props = defineProps<{
+  trip: Trip
+  userName: string
+  /** 当前登录用户是否管理员（用于角色标识展示） */
+  isAdmin?: boolean
+}>()
+
+const emit = defineEmits<{
+  (e: 'back'): void
+  (e: 'share'): void
+}>()
+
+const loading = ref(false)
+const members = ref<{ id: number; userName: string; role: string; joinedTime: string }[]>([])
+const items = ref<TripItem[]>([])
+const voteStats = ref<Record<number, VoteStat>>({})
+/** 当前用户本次会话中对各项目的投票（up/down），用于高亮按钮 */
+const myVotes = ref<Record<number, 'up' | 'down'>>({})
+const consensus = ref<TripItem[]>([])
+const chatList = ref<TripChat[]>([])
+const chatInput = ref('')
+const chatBox = ref<HTMLElement>()
+/** 聊天模式：群聊 / 问 AI */
+const chatMode = ref<'group' | 'ai'>('group')
+const aiChat = ref<{ role: 'user' | 'assistant'; content: string }[]>([])
+const aiInput = ref('')
+const aiSending = ref(false)
+const aiBox = ref<HTMLElement>()
+const adding = ref(false)
+
+const newItem = ref<{ name: string; city: string; day: number }>({ name: '', city: '', day: 1 })
+
+// ---- 保存线路实况：行程地图 + 目的地人流/拥堵 ----
+/** 地图天数切换：0=总览（全部安排），N=只看第 N 天 */
+const mapDay = ref(0)
+/** AI 规划原文里的「地图点」清单（每天 3-5 个具体地点）——行程地图的首选数据源 */
+const planPoints = computed<Record<number, string[]>>(() => parsePlanMapPoints(props.trip.planMarkdown || ''))
+const mapDays = computed(() => {
+  const all = new Set<number>(items.value.map((it) => it.day || 1))
+  Object.keys(planPoints.value).forEach((k) => all.add(Number(k)))
+  return Array.from(all).sort((a, b) => a - b)
+})
+
+/** 行程地图点位：优先用 AI「地图点」（云小游给出的具体路线）；无原文时回退协作条目 */
+const tripRoutePlaces = computed<RoutePlace[]>(() => {
+  const seen = new Set<string>()
+  const push = (name: string, city?: string, cap = 8) => {
+    const t = (name || '').trim()
+    if (!t || t.length > 14 || /[，,。；;]/.test(t)) return
+    const key = t + '|' + (city || '')
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ name: t, city: city || props.trip.city || undefined })
+  }
+  const out: RoutePlace[] = []
+  const keys = Object.keys(planPoints.value).map(Number).sort((a, b) => a - b)
+  if (keys.length) {
+    const days = mapDay.value > 0 ? [mapDay.value] : keys
+    for (const d of days) {
+      for (const name of planPoints.value[d] || []) {
+        push(name, props.trip.city || undefined, mapDay.value > 0 ? 8 : 12)
+        if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
+      }
+      if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
+    }
+    if (out.length) return out
+  }
+  // 回退：协作条目
+  for (const it of items.value) {
+    if (mapDay.value > 0 && (it.day || 1) !== mapDay.value) continue
+    push(it.name || '', it.city || props.trip.city || undefined)
+    if (out.length >= 8) break
+  }
+  if (!out.length && props.trip.city) out.push({ name: props.trip.city, city: props.trip.city })
+  return out
+})
+
+/** 目的地城市可查人流的景区列表（用于切换） */
+const cityAttractions = ref<Attraction[]>([])
+const crowdId = ref<number | null>(null)
+const crowdIdNum = computed(() => crowdId.value ?? 0)
+
+async function loadCityAttractions() {
+  const city = props.trip.city || ''
+  if (!city) return
+  try {
+    const res = await pageAttractions({ page: 1, size: 20, city })
+    cityAttractions.value = (res.data?.records || []).filter((a) => a.id != null)
+    if (cityAttractions.value.length) crowdId.value = cityAttractions.value[0].id!
+  } catch { /* 人流数据加载失败不影响主流程 */ }
+}
+
+/** 目的地酒店推荐（携程可订，按性价比排序） */
+const hotelList = ref<Hotel[]>([])
+const hotelLoading = ref(false)
+async function loadHotels() {
+  const city = props.trip.city || ''
+  if (!city) return
+  hotelLoading.value = true
+  try {
+    const res = await recommend({ city, limit: 5 })
+    hotelList.value = res.data || []
+  } catch { hotelList.value = [] } finally { hotelLoading.value = false }
+}
+function bookHotel(h: Hotel) {
+  window.open(buildCtripUrl(h), '_blank', 'noopener')
+}
+
+/** 目的地实时天气/人流摘要（来自景区实时人流接口，随所选景区刷新） */
+const weatherInfo = ref<{ temperature?: number; weather?: string; utilization?: number; count?: number; capacity?: number } | null>(null)
+watch(crowdIdNum, async (id) => {
+  if (!id) return
+  try {
+    const res = await getCurrentCrowd(id)
+    weatherInfo.value = res.data || null
+  } catch { weatherInfo.value = null }
+}, { immediate: true })
+
+// ---- 城市下拉选项：全国省份-城市静态数据集（省份可选“全省”） ----
+const cityGroups = FULL_REGIONS
+const cityNames = ALL_PLACE_NAMES
+const cityNameSet = new Set(cityNames)
+
+// ---- 地点输入下拉补齐（城市前缀 + 景点关键字搜索） ----
+const nameSuggOpen = ref(false)
+const nameSuggs = ref<{ label: string; sub?: string }[]>([])
+let nameSuggTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(() => newItem.value.name, (kw) => {
+  if (nameSuggTimer) clearTimeout(nameSuggTimer)
+  nameSuggTimer = setTimeout(async () => {
+    const k = (kw || '').trim()
+    if (!k) { nameSuggs.value = []; return }
+    const cityHits = ALL_PLACE_NAMES.filter((c) => c.includes(k)).slice(0, 3).map((c) => ({ label: c, sub: ALL_PROVINCES.includes(c) ? '省份' : '城市' }))
+    try {
+      const res = await pageAttractions({ page: 1, size: 6, keyword: k })
+      const ats = (res.data?.records || []).map((a) => ({ label: a.name, sub: a.city }))
+      nameSuggs.value = [...cityHits, ...ats].slice(0, 8)
+    } catch {
+      nameSuggs.value = cityHits
+    }
+  }, 250)
+})
+
+function pickNameSugg(s: { label: string; sub?: string }) {
+  newItem.value.name = s.label
+  // 选中景点时自动带上其所属城市；选城市则直接填入城市下拉
+  if (s.sub === '城市') newItem.value.city = s.label
+  else if (s.sub && cityNameSet.has(s.sub)) newItem.value.city = s.sub
+  nameSuggOpen.value = false
+}
+function blurNameSugg() {
+  setTimeout(() => { nameSuggOpen.value = false }, 150)
+}
+
+/** 补填/修改出发日期（提醒功能依赖）；首次补填会自动生成出发前 1 天的提醒 */
+async function onStartDateChange(e: Event) {
+  const v = (e.target as HTMLInputElement).value || ''
+  try {
+    await updateTrip(props.trip.id, { startDate: v || undefined })
+    props.trip.startDate = v || undefined
+    ElMessage.success(v ? '出发日期已保存，已自动生成出发提醒' : '出发日期已清空')
+  } catch { /* 拦截器已提示 */ }
+}
+
+// ---- 地图选景点（同配置页地图效果） ----
+const mapVisible = ref(false)
+const photoMarkers = ref<PhotoMarker[]>([])
+const attractionMap = ref<Record<string, Attraction>>({})
+const cultureVisible = ref(false)
+const culturePhoto = ref<PhotoMarker | null>(null)
+const cultureAttraction = ref<Attraction | null>(null)
+let mapLoaded = false
+
+async function loadMapAttractions() {
+  if (mapLoaded) return
+  try {
+    const res = await pageAttractions({ page: 1, size: 30 })
+    const records = res.data?.records || []
+    const m: Record<string, Attraction> = {}
+    records.forEach((a) => { if (a.name) m[a.name] = a })
+    attractionMap.value = m
+    photoMarkers.value = records
+      .filter((a) => a.latitude && a.longitude && (a.coverImageSigned || a.coverImage))
+      .map((a) => ({
+        name: a.name,
+        img: a.coverImageSigned || a.coverImage || '',
+        lng: a.longitude!,
+        lat: a.latitude!,
+        city: a.city
+      }))
+    mapLoaded = true
+  } catch { /* 地图景点加载失败不影响主流程 */ }
+}
+
+function openMapPicker() {
+  mapVisible.value = true
+  loadMapAttractions()
+}
+
+/** 点地图景点图片 → 弹出文化背景卡片 */
+function onPickSpot(p: PhotoMarker) {
+  culturePhoto.value = p
+  cultureAttraction.value = attractionMap.value[p.name] || null
+  cultureVisible.value = true
+}
+
+/** 卡片“添加到行程” → 一步添加为当前天数的候选安排 */
+async function addSpotToTrip(p: PhotoMarker) {
+  const day = newItem.value.day || 1
+  try {
+    await addItem(props.trip.id, {
+      name: p.name,
+      city: p.city || undefined,
+      day,
+      orderSeq: 0,
+      category: 'attraction',
+      proposedBy: props.userName
+    })
+    ElMessage.success(`已添加「${p.name}」到第${day}天`)
+    cultureVisible.value = false
+    mapVisible.value = false
+    await reload()
+  } catch { /* 拦截器已提示 */ }
+}
+
+/** 地图选点弹窗里可点选的城市名单（全国省份+城市静态数据） */
+const pickerCityList = computed(() => cityNames)
+
+/** 点击城市名 → 直接把该城市作为候选安排加入对应天数 */
+async function onPickCity(name: string) {
+  const day = newItem.value.day || 1
+  try {
+    await addItem(props.trip.id, {
+      name,
+      city: name,
+      day,
+      orderSeq: 0,
+      proposedBy: props.userName
+    })
+    ElMessage.success(`已添加城市「${name}」到第${day}天`)
+    await reload()
+  } catch { /* 拦截器已提示 */ }
+}
+
+const groupedItems = computed(() => {
+  const map = new Map<number, TripItem[]>()
+  for (const it of items.value) {
+    const d = it.day || 1
+    if (!map.has(d)) map.set(d, [])
+    map.get(d)!.push(it)
+  }
+  return Array.from(map.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([day, its]) => ({ day, items: its.sort((x, y) => (x.orderSeq || 0) - (y.orderSeq || 0)) }))
+})
+
+function stat(itemId: number): VoteStat {
+  return voteStats.value[itemId] || { up: 0, down: 0, voters: [] }
+}
+function votedUp(itemId: number) {
+  return myVotes.value[itemId] === 'up'
+}
+function votedDown(itemId: number) {
+  return myVotes.value[itemId] === 'down'
+}
+
+async function loadDetail() {
+  loading.value = true
+  try {
+    const res = await getTripDetail(props.trip.id)
+    members.value = res.data.members || []
+    items.value = res.data.items || []
+    voteStats.value = normalizeStats(res.data.voteStats || {})
+  } finally {
+    loading.value = false
+  }
+}
+
+/** voteStats 的 key 从 JSON 回来是字符串，统一成数字 */
+function normalizeStats(raw: Record<string | number, VoteStat>): Record<number, VoteStat> {
+  const out: Record<number, VoteStat> = {}
+  Object.keys(raw).forEach((k) => { out[Number(k)] = raw[k] })
+  return out
+}
+
+async function loadConsensus() {
+  try {
+    const res = await getConsensus(props.trip.id)
+    consensus.value = res.data || []
+  } catch { consensus.value = [] }
+}
+
+async function loadChat() {
+  try {
+    const res = await getChatHistory(props.trip.id)
+    chatList.value = res.data || []
+    nextTick(() => { if (chatBox.value) chatBox.value.scrollTop = chatBox.value.scrollHeight })
+  } catch { chatList.value = [] }
+}
+
+async function reload() {
+  await Promise.all([loadDetail(), loadConsensus(), loadChat()])
+}
+
+// ---- 真实时同步：WebSocket 推送 + 低频轮询兜底 ----
+let pollTimer: number | null = null
+let ws: WebSocket | null = null
+let wsReconnectTimer: number | null = null
+let realtimeActive = false
+const wsConnected = ref(false)
+
+function chatAtBottom(): boolean {
+  const el = chatBox.value
+  if (!el) return true
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 48
+}
+
+async function refreshSilently() {
+  try {
+    const [d, c, h] = await Promise.all([
+      getTripDetail(props.trip.id),
+      getConsensus(props.trip.id),
+      getChatHistory(props.trip.id)
+    ])
+    members.value = d.data.members || []
+    items.value = d.data.items || []
+    voteStats.value = normalizeStats(d.data.voteStats || {})
+    consensus.value = c.data || []
+    const incoming = h.data || []
+    const changed = incoming.length !== chatList.value.length ||
+      (incoming.length > 0 && chatList.value.length > 0 && incoming[incoming.length - 1].id !== chatList.value[chatList.value.length - 1].id)
+    if (changed) {
+      const atBottom = chatAtBottom()
+      chatList.value = incoming
+      if (atBottom) nextTick(() => { if (chatBox.value) chatBox.value.scrollTop = chatBox.value.scrollHeight })
+    }
+  } catch { /* 轮询失败忽略 */ }
+}
+
+function connectRealtime() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return
+  try {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+    // 握手时后端校验查询参数中的 JWT（浏览器 WS 无法自定义请求头）
+    const token = localStorage.getItem('wenlv_token') || ''
+    const socket = new WebSocket(`${proto}://${location.host}/ws/trips?token=${encodeURIComponent(token)}`)
+    ws = socket
+    socket.onopen = () => {
+      wsConnected.value = true
+      socket.send(JSON.stringify({ tripId: props.trip.id }))
+    }
+    socket.onmessage = () => { refreshSilently() }
+    socket.onerror = () => { try { socket.close() } catch { /* ignore */ } }
+    socket.onclose = () => {
+      wsConnected.value = false
+      ws = null
+      if (realtimeActive) wsReconnectTimer = window.setTimeout(connectRealtime, 3000)
+    }
+  } catch { /* ignore */ }
+}
+
+function disconnectRealtime() {
+  if (wsReconnectTimer !== null) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null }
+  if (ws) { try { ws.close() } catch { /* ignore */ } ws = null }
+  wsConnected.value = false
+}
+
+function startPolling() {
+  stopPolling()
+  realtimeActive = true
+  connectRealtime()
+  // 兜底轮询：WebSocket 断开时也能更新
+  pollTimer = window.setInterval(refreshSilently, 15000)
+}
+function stopPolling() {
+  realtimeActive = false
+  if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null }
+  disconnectRealtime()
+}
+
+async function doAddItem() {
+  if (!newItem.value.name.trim()) return
+  adding.value = true
+  try {
+    // proposedBy 由后端取当前登录用户，前端不传
+    await addItem(props.trip.id, {
+      name: newItem.value.name.trim(),
+      city: newItem.value.city.trim() || undefined,
+      day: newItem.value.day || 1,
+      orderSeq: 0,
+      category: 'attraction'
+    })
+    newItem.value = { name: '', city: '', day: newItem.value.day }
+    ElMessage.success('已添加')
+    await reload()
+  } catch { /* 拦截器已提示 */ } finally { adding.value = false }
+}
+
+async function doVote(itemId: number, type: 'up' | 'down') {
+  myVotes.value[itemId] = type
+  try {
+    // 投票人由后端取当前登录用户
+    await vote(props.trip.id, { itemId, voteType: type })
+    await Promise.all([loadDetail(), loadConsensus()])
+  } catch { /* ignore */ }
+}
+
+async function doDeleteItem(itemId: number) {
+  try {
+    await ElMessageBox.confirm('确定删除该安排？', '删除', { type: 'warning' })
+  } catch { return }
+  try {
+    await deleteItem(props.trip.id, itemId)
+    ElMessage.success('已删除')
+    await reload()
+  } catch { /* ignore */ }
+}
+
+async function doSendChat() {
+  const msg = chatInput.value.trim()
+  if (!msg) return
+  chatInput.value = ''
+  try {
+    // 发言人由后端取当前登录用户
+    await sendChat(props.trip.id, msg)
+    await loadChat()
+  } catch { /* ignore */ }
+}
+
+function onChatEnter(e: KeyboardEvent) {
+  if (e.isComposing) return
+  doSendChat()
+}
+function onAddEnter(e: KeyboardEvent) {
+  if (e.isComposing) return
+  // 有候选时优先选中第一条（自动带上城市），否则按原文添加
+  if (nameSuggOpen.value && nameSuggs.value.length) { pickNameSugg(nameSuggs.value[0]); return }
+  doAddItem()
+}
+
+// ---- 问 AI：与「AI 伴游」一致的自由对话（流式） ----
+function onAiEnter(e: KeyboardEvent) {
+  if (e.isComposing) return
+  doAiSend()
+}
+
+function scrollAi() {
+  nextTick(() => { if (aiBox.value) aiBox.value.scrollTop = aiBox.value.scrollHeight })
+}
+
+async function doAiSend() {
+  const text = aiInput.value.trim()
+  if (!text || aiSending.value) return
+  aiInput.value = ''
+  aiChat.value.push({ role: 'user', content: text })
+  aiChat.value.push({ role: 'assistant', content: '' })
+  const idx = aiChat.value.length - 1
+  aiSending.value = true
+  scrollAi()
+  try {
+    await chatStream({ message: text }, {
+      onChunk: (chunk) => {
+        aiChat.value[idx].content += chunk
+        scrollAi()
+      },
+      onDone: () => { aiSending.value = false; scrollAi() },
+      onError: () => { aiSending.value = false; ElMessage.error('AI 对话失败，请稍后重试') }
+    })
+  } catch {
+    aiSending.value = false
+    ElMessage.error('AI 对话失败，请稍后重试')
+  }
+}
+
+onMounted(() => {
+  reload()
+  loadCityAttractions()
+  loadHotels()
+  startPolling()
+})
+onUnmounted(stopPolling)
+onActivated(startPolling)
+onDeactivated(stopPolling)
+</script>
+
+<style scoped>
+.collab-page { padding: 20px 24px; min-height: calc(100vh - 112px); background: #f5f8fc; }
+
+.collab-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.head-left { display: flex; align-items: center; gap: 14px; }
+.back-btn { border: 1px solid #e5e7eb; background: #fff; border-radius: 8px; padding: 6px 14px; cursor: pointer; color: #4e5969; }
+.back-btn:hover { background: #f0f6ff; color: #287dfa; }
+.head-title { font-size: 20px; font-weight: 700; color: #1f2329; margin: 0; }
+.head-sub { font-size: 12px; color: #86909c; }
+.live { color: #52c41a; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.live.off { color: #faad14; }
+.live.off .live-dot { background: #faad14; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: #52c41a; animation: livepulse 1.6s infinite; }
+@keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+
+.collab-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
+.col-items, .col-side { display: flex; flex-direction: column; gap: 18px; }
+.col-card { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+.col-title { font-size: 15px; font-weight: 600; color: #1f2329; margin-bottom: 14px; }
+
+/* 添加项目 */
+.date-row { display: flex; align-items: center; gap: 10px; background: #f7f9fc; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.date-label { font-size: 13px; font-weight: 600; color: #1f2329; }
+.date-input { height: 32px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 8px; font-size: 13px; color: #1f2329; background: #fff; outline: none; }
+.date-input:focus { border-color: #287dfa; }
+.date-hint { font-size: 12px; color: #faad14; }
+.add-item-box { background: #f7f9fc; border-radius: 10px; padding: 12px; margin-bottom: 16px; }
+.add-item-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.add-input { flex: 1; min-width: 140px; height: 36px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; background: #fff; }
+.add-input.small { flex: 0 0 110px; min-width: 90px; }
+.add-input:focus { border-color: #287dfa; }
+
+/* 地点输入下拉补齐 */
+.add-input-wrap { position: relative; flex: 1; min-width: 140px; display: flex; }
+.add-input-wrap .add-input { width: 100%; }
+.sugg-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+  min-width: 230px; max-height: 264px; overflow-y: auto;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(31, 35, 41, 0.14); padding: 6px;
+}
+.sugg-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 13px; color: #1f2329; }
+.sugg-item:hover { background: #f0f5ff; }
+.sugg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugg-sub { flex-shrink: 0; font-size: 11px; color: #86909c; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-select { display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 8px; height: 36px; }
+.day-label { font-size: 12px; color: #86909c; }
+.day-num { width: 40px; border: none; outline: none; text-align: center; font-size: 13px; }
+.add-btn { width: 100%; height: 36px; border: none; border-radius: 8px; background: linear-gradient(135deg, #287dfa, #4a6cf5); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.add-actions { display: flex; gap: 10px; }
+.add-actions .add-btn { flex: 1; width: auto; }
+.map-pick-btn { height: 36px; border: 1px dashed #287dfa; background: #f0f6ff; color: #287dfa; border-radius: 8px; padding: 0 14px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.map-pick-btn:hover { background: #e3eeff; }
+.map-picker-wrap { position: relative; width: 100%; height: 520px; }
+.map-picker-dialog :deep(.el-dialog__body) { padding: 0; }
+
+/* 保存线路实况：行程地图 + 目的地人流 */
+.collab-live { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; align-items: start; }
+.hotel-mini { display: flex; align-items: center; gap: 10px; background: #f8f9fb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+.hotel-mini:hover { background: #f0f6ff; }
+.hotel-mini:last-child { margin-bottom: 0; }
+.hm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: #1f2329; }
+.hm-meta { flex-shrink: 0; font-size: 12px; color: #86909c; }
+.hm-book { flex-shrink: 0; font-size: 12px; color: #287dfa; }
+.weather-box { background: linear-gradient(135deg, #f0f6ff, #f5f0ff); border-radius: 10px; padding: 14px 16px; }
+.wx-main { display: flex; align-items: baseline; gap: 10px; }
+.wx-temp { font-size: 26px; font-weight: 700; color: #1f2329; }
+.wx-desc { font-size: 14px; color: #4e5969; }
+.wx-crowd { margin-top: 8px; font-size: 12.5px; color: #4e5969; }
+.wx-tip { margin-top: 6px; font-size: 11.5px; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.map-pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.map-pills .pill { padding: 2px 10px; border-radius: 12px; background: #f2f3f5; color: #4e5969; font-size: 12px; cursor: pointer; user-select: none; }
+.map-pills .pill.on { background: #287dfa; color: #fff; font-weight: 600; }
+.live-map-wrap { height: 380px; border-radius: 10px; overflow: hidden; }
+.crowd-select { margin-left: 8px; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid #e5e7eb; background: #fff; color: #1f2329; max-width: 230px; }
+
+/* 项目列表 */
+.day-group { margin-bottom: 16px; }
+.day-group-title { font-size: 13px; font-weight: 600; color: #287dfa; padding: 6px 0; border-bottom: 1px solid #f0f0f0; margin-bottom: 8px; }
+.item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #fafbfc; margin-bottom: 8px; }
+.item-row:hover { background: #f0f6ff; }
+.item-main { flex: 1; min-width: 0; }
+.item-name { font-size: 14px; font-weight: 500; color: #1f2329; }
+.item-meta { display: flex; gap: 10px; font-size: 12px; color: #86909c; margin-top: 3px; flex-wrap: wrap; }
+.proposer { color: #a0a8b3; }
+.cat-tag { background: #e8f1ff; color: #287dfa; border-radius: 4px; padding: 0 6px; }
+.item-vote { display: flex; align-items: center; gap: 6px; }
+.vote-btn { border: 1px solid #e5e7eb; background: #fff; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; color: #4e5969; }
+.vote-btn.up.active { border-color: #52c41a; background: #eafbe7; color: #389e0d; }
+.vote-btn.down.active { border-color: #f56c6c; background: #fdecea; color: #d93026; }
+.vote-btn:hover { border-color: #287dfa; }
+.del-btn { border: none; background: transparent; color: #c0c4cc; cursor: pointer; font-size: 14px; }
+.del-btn:hover { color: #f56c6c; }
+
+.empty-hint { text-align: center; color: #a0a8b3; font-size: 13px; padding: 20px 0; }
+.empty-hint.small { padding: 10px 0; }
+
+/* 成员 */
+.member-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.member-chip { background: #f2f3f5; color: #4e5969; border-radius: 14px; padding: 4px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.member-chip.me { background: #e8f1ff; color: #287dfa; font-weight: 600; }
+.member-chip.creator { border: 1px solid #ffd591; }
+.crown { font-size: 11px; }
+.role-badge { background: rgba(40, 125, 250, 0.12); color: #287dfa; border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; margin-left: 4px; }
+
+/* 共识 */
+.consensus-item { font-size: 13px; color: #4e5969; padding: 6px 10px; background: #fffbe6; border-radius: 6px; margin-bottom: 6px; border-left: 3px solid #faad14; }
+
+/* 聊天 */
+.chat-card { display: flex; flex-direction: column; }
+.chat-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.chat-title { margin-bottom: 0; }
+.chat-mode { display: flex; background: #f2f3f5; border-radius: 8px; padding: 2px; }
+.chat-mode button { border: none; background: transparent; padding: 4px 12px; border-radius: 6px; font-size: 12px; color: #4e5969; cursor: pointer; }
+.chat-mode button.active { background: #fff; color: #287dfa; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.chat-msg.ai .chat-bubble { background: #f7f8fa; color: #1f2329; }
+.typing-dots { display: inline-flex; gap: 4px; align-items: center; }
+.typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: #7b5cf6; animation: dotblink 1.2s infinite both; }
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dotblink { 0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
+.chat-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
+.chat-msg { display: flex; flex-direction: column; align-items: flex-start; }
+.chat-msg.me { align-items: flex-end; }
+.chat-author { font-size: 11px; color: #a0a8b3; margin-bottom: 2px; }
+.chat-bubble { background: #fff; border: 1px solid #e5e7eb; color: #1f2329; border-radius: 10px; padding: 8px 12px; font-size: 13px; max-width: 80%; word-break: break-word; }
+.chat-msg.me .chat-bubble { background: #e8f1ff; border-color: #bcd7ff; color: #287dfa; }
+.me-tag { color: #287dfa; font-weight: 600; }
+.chat-input-bar { display: flex; gap: 8px; margin-top: 12px; }
+.chat-input { flex: 1; height: 36px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 10px; font-size: 13px; outline: none; }
+.chat-input:focus { border-color: #287dfa; }
+.chat-send { width: 56px; height: 36px; border: none; border-radius: 8px; background: #287dfa; color: #fff; font-size: 13px; cursor: pointer; }
+.chat-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 960px) {
+  .collab-grid { grid-template-columns: 1fr; }
+}
+</style>
