@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 行程协作接口。所有身份信息均取自 JWT 解析出的当前登录用户，
+ * 前端传入的 userName 一律忽略，杜绝冒名操作。
+ */
 @RestController
 @RequestMapping("/api/v1/trips")
 public class TripController {
@@ -21,18 +25,8 @@ public class TripController {
     }
 
     @PostMapping
-    public Result<Trip> create(@RequestBody Trip trip, @AuthenticationPrincipal User user) {
-        // 未显式指定创建者时，以当前登录用户为准
-        if (user != null) {
-            if (trip.getCreatorId() == null || trip.getCreatorId() == 0) {
-                trip.setCreatorId(user.getId());
-            }
-            if (trip.getCreatorName() == null || trip.getCreatorName().isBlank()) {
-                trip.setCreatorName(user.getNickname() != null && !user.getNickname().isBlank()
-                        ? user.getNickname() : user.getUsername());
-            }
-        }
-        return Result.ok(tripService.createTrip(trip));
+    public Result<Trip> create(@AuthenticationPrincipal User user, @RequestBody Trip trip) {
+        return Result.ok(tripService.createTrip(trip, user));
     }
 
     /** 更新行程（标题/城市/出发日期等） */
@@ -42,62 +36,66 @@ public class TripController {
     }
 
     @GetMapping("/{id}")
-    public Result<Map<String, Object>> detail(@PathVariable Long id) {
-        return Result.ok(tripService.getTripDetail(id));
+    public Result<Map<String, Object>> detail(@AuthenticationPrincipal User user, @PathVariable Long id) {
+        return Result.ok(tripService.getTripDetail(id, user));
     }
 
     @GetMapping("/my")
-    public Result<List<Trip>> myTrips(@RequestParam String userName) {
-        return Result.ok(tripService.myTrips(userName));
+    public Result<List<Trip>> myTrips(@AuthenticationPrincipal User user) {
+        return Result.ok(tripService.myTrips(user));
     }
 
     @PostMapping("/join")
-    public Result<Trip> join(@RequestBody Map<String, String> body) {
-        return Result.ok(tripService.joinByCode(body.get("shareCode"), body.get("userName")));
+    public Result<Trip> join(@AuthenticationPrincipal User user, @RequestBody Map<String, String> body) {
+        return Result.ok(tripService.joinByCode(body.get("shareCode"), user));
     }
 
     @PostMapping("/{id}/items")
-    public Result<TripItem> addItem(@PathVariable Long id, @RequestBody TripItem item) {
+    public Result<TripItem> addItem(@AuthenticationPrincipal User user,
+                                    @PathVariable Long id, @RequestBody TripItem item) {
         item.setTripId(id);
-        return Result.ok(tripService.addItem(item));
+        return Result.ok(tripService.addItem(item, user));
     }
 
     @PostMapping("/{id}/vote")
-    public Result<TripVote> vote(@PathVariable Long id, @RequestBody TripVote vote) {
+    public Result<TripVote> vote(@AuthenticationPrincipal User user,
+                                 @PathVariable Long id, @RequestBody TripVote vote) {
         vote.setTripId(id);
-        return Result.ok(tripService.vote(vote));
+        return Result.ok(tripService.vote(vote, user));
     }
 
     @PostMapping("/{id}/chat")
-    public Result<TripChat> chat(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return Result.ok(tripService.sendChat(id, body.get("userName"), body.get("message")));
+    public Result<TripChat> chat(@AuthenticationPrincipal User user,
+                                 @PathVariable Long id, @RequestBody Map<String, String> body) {
+        return Result.ok(tripService.sendChat(id, user, body.get("message")));
     }
 
     @GetMapping("/{id}/chat")
-    public Result<List<TripChat>> chatHistory(@PathVariable Long id) {
-        return Result.ok(tripService.getChatHistory(id));
+    public Result<List<TripChat>> chatHistory(@AuthenticationPrincipal User user, @PathVariable Long id) {
+        return Result.ok(tripService.getChatHistory(id, user));
     }
 
     @GetMapping("/{id}/consensus")
-    public Result<List<TripItem>> consensus(@PathVariable Long id) {
-        return Result.ok(tripService.getConsensusItems(id));
+    public Result<List<TripItem>> consensus(@AuthenticationPrincipal User user, @PathVariable Long id) {
+        return Result.ok(tripService.getConsensusItems(id, user));
     }
 
     @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable Long id) {
-        tripService.deleteTrip(id);
+    public Result<Void> delete(@AuthenticationPrincipal User user, @PathVariable Long id) {
+        tripService.deleteTrip(id, user);
         return Result.ok(null);
     }
 
     @DeleteMapping("/{id}/items/{itemId}")
-    public Result<Void> deleteItem(@PathVariable Long id, @PathVariable Long itemId) {
-        tripService.deleteItem(id, itemId);
+    public Result<Void> deleteItem(@AuthenticationPrincipal User user,
+                                   @PathVariable Long id, @PathVariable Long itemId) {
+        tripService.deleteItem(id, itemId, user);
         return Result.ok(null);
     }
 
     @DeleteMapping("/{id}/votes")
-    public Result<Void> resetVotes(@PathVariable Long id) {
-        tripService.resetVotes(id);
+    public Result<Void> resetVotes(@AuthenticationPrincipal User user, @PathVariable Long id) {
+        tripService.resetVotes(id, user);
         return Result.ok(null);
     }
 }

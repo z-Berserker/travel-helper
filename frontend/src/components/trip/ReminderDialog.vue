@@ -191,7 +191,8 @@ function tripOptionLabel(trip: Trip) {
 
 async function loadTrips() {
   try {
-    const res = await myTrips(userName)
+    // 身份由后端从 JWT 解析
+    const res = await myTrips()
     trips.value = res.data || []
   } catch {
     trips.value = []

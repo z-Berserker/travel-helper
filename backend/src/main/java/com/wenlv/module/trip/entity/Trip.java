@@ -14,6 +14,8 @@ public class Trip {
     private String title;
     private String city;
     private LocalDate startDate;
+    /** AI 规划原文（Markdown，保存线路时写入，供协作页展示每天的详细安排） */
+    private String planMarkdown;
     private LocalDate endDate;
     private Long creatorId;
     private String creatorName;
@@ -34,6 +36,8 @@ public class Trip {
     public void setCity(String city) { this.city = city; }
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+    public String getPlanMarkdown() { return planMarkdown; }
+    public void setPlanMarkdown(String planMarkdown) { this.planMarkdown = planMarkdown; }
     public LocalDate getEndDate() { return endDate; }
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public Long getCreatorId() { return creatorId; }

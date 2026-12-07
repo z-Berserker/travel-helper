@@ -192,6 +192,15 @@
           <span class="pill" v-for="d in dayCards.length" :key="d" :class="{ active: activeDay === d }" @click="activeDay = d">{{ dayLabel(d) }}</span>
           <span class="pill muted">待安排</span>
         </div>
+
+        <!-- 目的地天气提醒（高德天气 API） -->
+        <div v-if="weather && weather.forecasts?.length" class="weather-bar">
+          <span class="w-city">{{ weatherIcon(weather.forecasts[0].dayWeather) }} {{ weather.city }}</span>
+          <span v-for="(f, i) in weather.forecasts.slice(0, 3)" :key="i" class="w-item">
+            <b>{{ i === 0 ? '今天' : i === 1 ? '明天' : '后天' }}</b>
+            {{ weatherIcon(f.dayWeather) }} {{ f.dayWeather }} {{ f.nightTemp }}~{{ f.dayTemp }}℃
+          </span>
+        </div>
         <div class="day-cards">
           <template v-if="activeDay === 0">
             <div v-if="itinerary.lead.length" class="trip-overview">
@@ -233,6 +242,17 @@
             </div>
             <MarkdownView v-if="currentDaySection?.body" :text="currentDaySection.body" compact />
             <DayDetail v-else :day="currentDay" />
+          </div>
+        </div>
+        <!-- 目的地酒店推荐（AI 已将住宿写入行程） -->
+        <div v-if="hotels.length" class="hotel-block">
+          <div class="hotel-head">🏨 目的地酒店推荐 <span class="hotel-sub">AI 已将住宿安排写入行程</span></div>
+          <div v-for="h in hotels" :key="h.id" class="hotel-row">
+            <div class="hotel-info">
+              <span class="hotel-name">{{ h.name }}</span>
+              <span class="hotel-meta">{{ h.city }} · 评分 {{ h.rating ?? '-' }} · ￥{{ h.price }}/晚</span>
+            </div>
+            <span class="hotel-score">性价比 {{ h.score ?? '-' }}</span>
           </div>
         </div>
         <div class="gen-actions">
@@ -281,6 +301,8 @@ import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTrip, myTrips, deleteTrip, joinTrip, addItem, type Trip } from '@/api/trip'
 import { chatStream, abortChat } from '@/api/ai'
+import { recommend as hotelRecommend, type Hotel } from '@/api/hotel'
+import { getWeather, weatherIcon, type WeatherForecast } from '@/api/weather'
 import BaiduMap, { type MapMarker, type PhotoMarker, type RoutePlace } from '@/components/trip/BaiduMap.vue'
 import CulturePopup from '@/components/trip/CulturePopup.vue'
 import ShareDialog from '@/components/trip/ShareDialog.vue'
@@ -529,6 +551,7 @@ async function aiPlan() {
   commitInputs()
   if (!toPlaces.value.length) { ElMessage.warning('请输入目的地'); return }
   phase.value = 'result'
+  loadWeather()
   const prompt = `请为「${fromCities.value.join('、')} → ${toPlaces.value.join('、')}」设计一份 ${days.value} 天行程（偏好：${preference.value || '综合'}），严格只规划 ${days.value} 天，不要超过 ${days.value} 天。
 
 【表达风格】轻松接地气、有画面感，像朋友当面分享；适度使用 emoji；不要干巴巴堆砌；关键处给「拍照机位」和「避坑」。
@@ -544,7 +567,7 @@ async function aiPlan() {
 ## 二、分日时间轴（每天用「第X天：主题」开头）
 每一天都必须用 **Markdown 表格** 呈现时间轴，表头固定：
 | 时间 | 安排 | 亮点 / 拍照 | 避坑 / 贴士 |
-按时间顺序逐行填写（如 08:30–10:00）。每天表格下方再补一行：「🍜 必吃：具体菜品/小吃（店名、人均）」。
+按时间顺序逐行填写（如 08:30–10:00）。每天表格下方再补一行：「🍜 必吃：具体菜品/小吃（店名、人均）」；最后再补一行「🏨 住宿：酒店名（参考价 xx 元/晚）」，住宿选在当天游玩的城市。
 
 ## 三、美食清单
 按城市列出 3–6 道具体菜品 / 小吃，注明招牌与人均。
@@ -574,9 +597,28 @@ async function aiPlan() {
       itinerary.value = parseItinerary(fullText)
       nextTick(() => { if (msgBox.value) msgBox.value.scrollTop = msgBox.value.scrollHeight })
     },
-    onDone: () => { planning.value = false; rawPlan.value = fullText; itinerary.value = parseItinerary(fullText) },
+    onDone: () => { planning.value = false; rawPlan.value = fullText; itinerary.value = parseItinerary(fullText); loadHotels() },
     onError: () => { planning.value = false; ElMessage.error('AI规划失败，请重试') }
   })
+}
+
+// ---- 目的地天气（高德天气 API） ----
+const weather = ref<WeatherForecast | null>(null)
+async function loadWeather() {
+  if (!toPlaces.value.length) return
+  try {
+    const res = await getWeather(toPlaces.value[0])
+    weather.value = res.data
+  } catch { /* 高德未配置或城市未找到时静默降级 */ }
+}
+
+// ---- 目的地酒店推荐（AI 规划完成后展示，住宿已由 AI 写进行程） ----
+const hotels = ref<Hotel[]>([])
+async function loadHotels() {
+  try {
+    const res = await hotelRecommend({ city: toPlaces.value[0], limit: 4 })
+    hotels.value = res.data || []
+  } catch { hotels.value = [] }
 }
 
 /** 停止当前 AI 生成并复位状态 */
@@ -619,7 +661,7 @@ const activeTrip = ref<Trip | null>(null)
 const shareVisible = ref(false)
 const shareTrip = ref<Trip | null>(null)
 
-async function loadMyTrips() { const res = await myTrips(userName.value); myTripList.value = res.data || [] }
+async function loadMyTrips() { const res = await myTrips(); myTripList.value = res.data || [] }
 
 /** 点击我的线路 → 进入协作编辑视图 */
 async function loadTrip(t: Trip) {
@@ -645,7 +687,7 @@ async function joinByShareCode(code: string) {
   const trimmed = code.trim().toUpperCase()
   if (!trimmed) { ElMessage.warning('请输入分享码'); return }
   try {
-    const res = await joinTrip(trimmed, userName.value)
+    const res = await joinTrip(trimmed)
     ElMessage.success(`已加入「${res.data.title}」，可以一起编辑啦~`)
     await loadMyTrips()
     activeTrip.value = res.data
@@ -669,7 +711,7 @@ async function manualCreate() {
   commitInputs()
   if (!toPlaces.value.length) { ElMessage.warning('请输入目的地'); return }
   try {
-    await createTrip({ title: `${toPlaces.value.join('+')}${days.value}日线路`, city: toPlaces.value[0], startDate: startDate.value || undefined, creatorName: userName.value, creatorId: 0 })
+    await createTrip({ title: `${toPlaces.value.join('+')}${days.value}日线路`, city: toPlaces.value[0], startDate: startDate.value || undefined, planMarkdown: rawPlan.value || undefined })
     ElMessage.success('已创建空行程')
     await loadMyTrips()
   } catch { ElMessage.error('创建失败') }
@@ -683,20 +725,26 @@ async function saveTrip() {
       title: `${toPlaces.value.join('+')}${days.value}日AI线路`,
       city: toPlaces.value[0],
       startDate: startDate.value || undefined,
-      creatorName: userName.value,
-      creatorId: 0,
+      planMarkdown: rawPlan.value || undefined,
       description: dayCards.value.map((c, i) => `第${i + 1}天: ${c.summary}`).join('\n')
     })).data
-    // 将每天的安排写入协作项目，供成员后续增删候选景点
+    // 用「分日时间轴切片」的干净标题作为条目名（旧解析器的摘要会混入表格竖线/章节标题等脏数据）
+    const sections = daySections.value
+    const GARBAGE = /时间轴|美食清单|避坑|拍照|预算|地图点|整体行程/
     for (let i = 0; i < dayCards.value.length; i++) {
-      const card = dayCards.value[i]
-      const name = (card.summary || `第${i + 1}天安排`).trim().slice(0, 40) || `第${i + 1}天安排`
+      const n = i + 1
+      const sec = sections[n]
+      let name = (sec?.title || dayCards.value[i]?.title || '')
+        .replace(/^[|｜\s]+/, '')
+        .replace(/^[一二三四五六七八九十]+、/, '')
+        .trim()
+      if (!name || name.length > 30 || GARBAGE.test(name)) name = `第${n}天安排`
       await addItem(trip.id, {
         name,
         city: toPlaces.value[0],
-        day: i + 1,
+        day: n,
         orderSeq: i,
-        category: 'day',
+        category: 'attraction',
         proposedBy: userName.value
       })
     }
@@ -1021,6 +1069,22 @@ function addPhotoToDest(p: PhotoMarker) {
 .tab { color: #86909c; cursor: pointer; font-size: 14px; }
 .tab.active { color: #1f2329; font-weight: 600; border-bottom: 2px solid #287dfa; padding-bottom: 8px; }
 .day-pills { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; }
+
+/* ---- 天气提醒条 ---- */
+.weather-bar { display: flex; align-items: center; gap: 14px; margin: 0 16px 4px; padding: 8px 14px; background: linear-gradient(90deg, #eef6ff, #f5fbff); border: 1px solid #d6e8ff; border-radius: 10px; font-size: 12.5px; color: #4e5969; flex-wrap: wrap; }
+.weather-bar .w-city { font-weight: 600; color: #1f2329; }
+.weather-bar .w-item b { color: #287dfa; margin-right: 4px; }
+
+/* ---- 酒店推荐 ---- */
+.hotel-block { margin: 4px 16px 8px; background: #fff; border: 1px solid #eef1f6; border-radius: 10px; padding: 12px 14px; }
+.hotel-head { font-size: 13px; font-weight: 600; color: #1f2329; margin-bottom: 8px; }
+.hotel-sub { font-size: 11px; font-weight: 400; color: #86909c; margin-left: 6px; }
+.hotel-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-top: 1px dashed #f0f2f6; }
+.hotel-row:first-of-type { border-top: none; }
+.hotel-info { display: flex; flex-direction: column; min-width: 0; }
+.hotel-name { font-size: 13px; color: #1f2329; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hotel-meta { font-size: 11.5px; color: #86909c; margin-top: 2px; }
+.hotel-score { font-size: 12px; color: #fa8c16; font-weight: 600; flex-shrink: 0; margin-left: 10px; }
 .pill { background: #f7f8fa; color: #86909c; border-radius: 16px; padding: 6px 14px; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .pill.active { background: #287dfa; color: #fff; }
 .pill.muted { color: #c0c4cc; }

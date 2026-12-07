@@ -12,6 +12,7 @@
         <el-menu-item index="/hotels">酒店排行</el-menu-item>
         <el-menu-item index="/trips">协作行程</el-menu-item>
         <el-menu-item index="/reminders">行程提醒</el-menu-item>
+        <el-menu-item index="/footprint">我的足迹</el-menu-item>
         <el-menu-item index="/expenses">消费账单</el-menu-item>
         <el-menu-item v-if="isAdmin" index="/users">用户管理</el-menu-item>
         <el-menu-item index="/profile">个人中心</el-menu-item>

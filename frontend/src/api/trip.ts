@@ -2,6 +2,8 @@ import request, { type ApiResult } from '@/utils/request'
 
 export interface Trip {
   id: number; title: string; city?: string; startDate?: string; endDate?: string
+  /** AI 规划原文（Markdown），协作页用它展示"第一天该干嘛第二天该干嘛" */
+  planMarkdown?: string
   creatorId?: number; creatorName?: string; shareCode: string; status: string
   maxMembers?: number; description?: string; createTime?: string
 }
@@ -44,24 +46,26 @@ export function getTripDetail(id: number) {
   return request.get<unknown, ApiResult<TripDetail>>(`/trips/${id}`)
 }
 
-export function myTrips(userName: string) {
-  return request.get<unknown, ApiResult<Trip[]>>('/trips/my', { params: { userName } })
+/** 我的行程：身份由服务端从 JWT 解析，不再传 userName */
+export function myTrips() {
+  return request.get<unknown, ApiResult<Trip[]>>('/trips/my')
 }
 
-export function joinTrip(shareCode: string, userName: string) {
-  return request.post<unknown, ApiResult<Trip>>('/trips/join', { shareCode, userName })
+/** 通过分享码加入行程：身份由服务端从 JWT 解析 */
+export function joinTrip(shareCode: string) {
+  return request.post<unknown, ApiResult<Trip>>('/trips/join', { shareCode })
 }
 
 export function addItem(tripId: number, data: Partial<TripItem>) {
   return request.post<unknown, ApiResult<TripItem>>(`/trips/${tripId}/items`, data)
 }
 
-export function vote(tripId: number, data: { itemId: number; userName: string; voteType: string; comment?: string }) {
+export function vote(tripId: number, data: { itemId: number; voteType: string; comment?: string }) {
   return request.post<unknown, ApiResult<TripVote>>(`/trips/${tripId}/vote`, data)
 }
 
-export function sendChat(tripId: number, userName: string, message: string) {
-  return request.post<unknown, ApiResult<TripChat>>(`/trips/${tripId}/chat`, { userName, message })
+export function sendChat(tripId: number, message: string) {
+  return request.post<unknown, ApiResult<TripChat>>(`/trips/${tripId}/chat`, { message })
 }
 
 export function getChatHistory(tripId: number) {

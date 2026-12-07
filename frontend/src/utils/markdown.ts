@@ -279,6 +279,7 @@ function matchDayTitle(plain: string): { num: number; title: string } | null {
   let m = plain.match(/^第\s*([0-9一二三四五六七八九十]{1,3})\s*[天日]\s*[：:、.·\-—]?\s*(.*)$/)
   if (m) {
     const title = (m[2] || '')
+      .replace(/^[|｜\s]+/, '')
       .replace(/[（(]\s*$/, '')
       .replace(/[：:、.·\-—，,\s]+$/, '')
       .trim()
