@@ -208,9 +208,50 @@ public class AiChatService {
     private List<LlmMessage> buildMessages(List<LlmMessage> history, String userMessage) {
         List<LlmMessage> messages = new ArrayList<>();
         messages.add(LlmMessage.system(SystemPrompts.TOUR_GUIDE));
+        // 行程规划意图时，把目的地酒店候选注入上下文，让 AI 把住宿安排进行程
+        LlmMessage hotelCtx = hotelContext(userMessage);
+        if (hotelCtx != null) {
+            messages.add(hotelCtx);
+        }
         messages.addAll(history);
         messages.add(LlmMessage.user(userMessage));
         return messages;
+    }
+
+    /** 检测是否为"规划行程"类请求 */
+    private boolean isTripPlanning(String message) {
+        return message != null
+                && message.matches(".*(规划|安排|设计|制定).*(行程|路线|线路|旅行|旅游|攻略).*|.*(行程|路线|线路).*(规划|安排|设计|制定).*");
+    }
+
+    /**
+     * 行程规划上下文注入：把目的地真实酒店（性价比 Top5）作为 system 消息提供给 LLM，
+     * 让生成的行程包含"住宿：xx酒店"安排。未命中意图或无酒店数据时返回 null。
+     */
+    private LlmMessage hotelContext(String message) {
+        if (!isTripPlanning(message)) {
+            return null;
+        }
+        String city = extractCity(message);
+        List<Hotel> hotels;
+        try {
+            hotels = hotelService.recommend(city.isEmpty() ? null : city, null, null, 5);
+        } catch (Exception e) {
+            return null;
+        }
+        if (hotels.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder(
+                "【目的地真实酒店候选，按性价比排序】请结合以下酒店把住宿安排进行程："
+                        + "每天的最后加一行「住宿：酒店名（参考价 xx元/晚）」，住宿尽量安排在当天游玩的城市。\n");
+        for (Hotel h : hotels) {
+            sb.append("- ").append(h.getName())
+                    .append("（").append(h.getCity() == null ? "-" : h.getCity())
+                    .append("，评分").append(h.getRating() == null ? "-" : h.getRating())
+                    .append("，参考价").append(h.getPrice() == null ? "-" : h.getPrice()).append("元/晚）\n");
+        }
+        return LlmMessage.system(sb.toString());
     }
 
     /** 检测酒店/住宿意图，返回含酒店卡片的 JSON，无意图返回 null */
@@ -219,7 +260,7 @@ public class AiChatService {
             return null;
         }
         String city = extractCity(message);
-        List<Hotel> hotels = hotelService.recommend(city, null, 6);
+        List<Hotel> hotels = hotelService.recommend(city, null, null, 6);
         if (hotels.isEmpty()) {
             return null;
         }

@@ -83,6 +83,10 @@ public class SecurityConfig {
                     }
                     auth.requestMatchers("/api/v1/users/**").hasRole("ADMIN");
                     auth.requestMatchers("/api/v1/dataset/**").hasRole("ADMIN");
+                    // 景区互动（评论/打卡）对登录用户开放，须放在 attractions 写操作 ADMIN 规则之前
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/attractions/*/reviews").authenticated();
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/attractions/*/checkin").authenticated();
+                    auth.requestMatchers(HttpMethod.DELETE, "/api/v1/attractions/*/checkin").authenticated();
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/attractions/**").hasRole("ADMIN");
                     auth.requestMatchers(HttpMethod.PUT, "/api/v1/attractions/**").hasRole("ADMIN");
                     auth.requestMatchers(HttpMethod.DELETE, "/api/v1/attractions/**").hasRole("ADMIN");

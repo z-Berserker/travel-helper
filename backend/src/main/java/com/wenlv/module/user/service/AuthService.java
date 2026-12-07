@@ -55,6 +55,12 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest request, HttpServletRequest httpRequest) {
         User user = userService.findByUsername(request.username());
+        if (user == null) {
+            // 防"用户名枚举"时间侧信道：用户不存在时也对虚拟哈希做一次 BCrypt 校验，
+            // 保证"用户不存在"与"密码错误"的响应耗时一致
+            passwordEncoder.matches(request.password(),
+                    "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy");
+        }
         if (user == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
             saveLog(user, request.username(), false, "用户名或密码错误", httpRequest);
             throw new BusinessException(1001, "用户名或密码错误");

@@ -32,6 +32,26 @@ public class GlobalExceptionHandler {
         return Result.fail(400, e.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public Result<Void> handleTypeMismatch(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException e) {
+        return Result.fail(400, "参数类型错误：" + e.getName());
+    }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public Result<Void> handleNotReadable(org.springframework.http.converter.HttpMessageNotReadableException e) {
+        return Result.fail(400, "请求体格式错误，请检查 JSON 是否合法");
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public Result<Void> handleMaxUpload(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return Result.fail(400, "上传文件过大：单个文件最大 10MB");
+    }
+
+    @ExceptionHandler(java.util.concurrent.RejectedExecutionException.class)
+    public Result<Void> handleRejected(java.util.concurrent.RejectedExecutionException e) {
+        return Result.fail(429, "服务繁忙，请稍后重试");
+    }
+
     @ExceptionHandler(Exception.class)
     public Result<Void> handleException(Exception e) {
         log.error("未处理的服务异常", e);

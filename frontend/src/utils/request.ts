@@ -41,7 +41,8 @@ request.interceptors.response.use(
       localStorage.removeItem('wenlv_token')
       localStorage.removeItem('wenlv_user')
       if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
+        // 保留原路径，登录后回跳
+        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
       }
     }
     ElMessage.error(error.response?.data?.msg || '网络异常，请稍后重试')
