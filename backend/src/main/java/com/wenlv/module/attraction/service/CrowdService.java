@@ -43,9 +43,31 @@ public class CrowdService {
         LocalDate today = LocalDate.now();
         int currentHour = LocalTime.now().getHour();
 
+        // 人流数据仅覆盖景区营业时段（如 10~18 时）：当前小时无记录时，
+        // 回退到今日最近有数据的小时，避免把「时段无数据」误判成「客流平稳」
+        Long hourRows = crowdDataMapper.selectCount(new LambdaQueryWrapper<CrowdData>()
+                .eq(CrowdData::getDate, today)
+                .eq(CrowdData::getHour, currentHour));
+        Integer effectiveHour = currentHour;
+        if (hourRows == null || hourRows == 0) {
+            List<Integer> hours = crowdDataMapper.selectObjs(new LambdaQueryWrapper<CrowdData>()
+                            .select(CrowdData::getHour)
+                            .eq(CrowdData::getDate, today)
+                            .groupBy(CrowdData::getHour))
+                    .stream()
+                    .filter(java.util.Objects::nonNull)
+                    .map(o -> ((Number) o).intValue())
+                    .toList();
+            // 优先取当前小时之前最近的数据时段；若数据时段全在未来（如清晨访问）取最早时段
+            effectiveHour = hours.stream().filter(h -> h <= currentHour)
+                    .max(Integer::compareTo)
+                    .orElse(hours.stream().min(Integer::compareTo).orElse(null));
+        }
+        if (effectiveHour == null) return List.of();
+
         LambdaQueryWrapper<CrowdData> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(CrowdData::getDate, today)
-                .eq(CrowdData::getHour, currentHour);
+                .eq(CrowdData::getHour, effectiveHour);
         List<CrowdData> list = crowdDataMapper.selectList(wrapper);
 
         List<Long> hitIds = new ArrayList<>();

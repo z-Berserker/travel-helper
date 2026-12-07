@@ -24,7 +24,7 @@
       <div class="page-header">
         <div>
           <h3 class="page-title">⚠️ 人流预警</h3>
-          <p class="page-subtitle">容量利用率 ≥ {{ ALERT_THRESHOLD }}% 或拥挤等级为「拥挤/爆满」的景区</p>
+          <p class="page-subtitle">容量利用率 ≥ {{ ALERT_THRESHOLD }}% 或拥挤等级为「拥挤/爆满」的景区<template v-if="alerts.length"> · 数据时段 {{ alerts[0].hour }}时</template></p>
         </div>
         <el-tag :type="alerts.length ? 'danger' : 'success'" size="small">
           {{ alerts.length ? `${alerts.length} 个景区需关注` : '当前无预警' }}
