@@ -62,7 +62,7 @@
           <p class="page-subtitle">人流最活跃的景区 × 24 小时分布（颜色越红越拥挤）</p>
         </div>
       </div>
-      <div ref="heatRef" class="chart"></div>
+      <div ref="heatRef" class="chart chart-heat"></div>
     </div>
 
     <div class="page-card chart-card">
@@ -157,7 +157,7 @@ function renderHeatmap(data: HeatmapMatrix) {
       formatter: (p: { data: [number, number, number] }) =>
         `${data.attractions[p.data[1]]}<br/>${p.data[0]}:00 人数 ${p.data[2]}`
     },
-    grid: { left: 140, right: 16, top: 12, bottom: 40 },
+    grid: { left: 140, right: 16, top: 12, bottom: 72 },
     xAxis: {
       type: 'category',
       data: data.hours.map((h) => `${h}时`),
@@ -261,7 +261,11 @@ onBeforeUnmount(() => {
 }
 
 .chart {
-  height: 320px;
+height: 320px;
+}
+/* 热力图:8 行景区 × 24 小时,加高让格子更舒展,并给底部图例留出空间避免遮挡 X 轴 */
+.chart-heat {
+height: 430px;
 }
 
 /* ---- 人流预警 ---- */

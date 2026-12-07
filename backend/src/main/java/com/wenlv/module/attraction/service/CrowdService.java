@@ -118,8 +118,12 @@ public class CrowdService {
         for (CrowdData cd : list) {
             byAttraction.computeIfAbsent(cd.getAttractionId(), k -> new ArrayList<>()).add(cd);
         }
+        // 取当日客流峰值最高的前 8 个景区（按记录数排序无区分度——每景区每日记录数相同，
+        // 并列时取到的景区分布随机，曾出现全是同一地市的情况）
         List<Long> topIds = byAttraction.entrySet().stream()
-                .sorted((a, b) -> Integer.compare(b.getValue().size(), a.getValue().size()))
+                .sorted((a, b) -> Integer.compare(
+                        b.getValue().stream().mapToInt(CrowdData::getCrowdCount).max().orElse(0),
+                        a.getValue().stream().mapToInt(CrowdData::getCrowdCount).max().orElse(0)))
                 .limit(8)
                 .map(Map.Entry::getKey)
                 .collect(java.util.stream.Collectors.toList());
