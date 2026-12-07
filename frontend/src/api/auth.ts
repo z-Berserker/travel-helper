@@ -47,3 +47,8 @@ export function changePassword(data: { oldPassword: string; newPassword: string 
 export function logout() {
   return request.post<unknown, ApiResult<null>>('/auth/logout')
 }
+
+/** 账户注销：普通用户可自行注销，管理员后端会拒绝 */
+export function deactivateAccount() {
+  return request.post<unknown, ApiResult<null>>('/auth/deactivate')
+}

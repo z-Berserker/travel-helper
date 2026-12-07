@@ -11,6 +11,7 @@
 | GET | `/auth/me` | 当前用户信息 | 是 |
 | POST | `/auth/change-password` | 修改密码（含首次登录强制改密） | 是 |
 | POST | `/auth/logout` | 退出登录（token 加入黑名单） | 是 |
+| POST | `/auth/deactivate` | 账户注销（仅普通用户；逻辑删除账号并清理名下业务数据，用户名释放可重新注册） | 是 |
 
 ## 二、用户管理
 

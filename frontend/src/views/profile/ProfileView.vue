@@ -38,17 +38,37 @@
         </el-form-item>
       </el-form>
     </div>
+    <div class="page-card" v-if="!isAdmin">
+      <div class="page-header">
+        <div>
+          <h3 class="page-title">账户注销</h3>
+          <p class="page-subtitle">注销后账号将无法登录且不可恢复，账号名下数据将被清除</p>
+        </div>
+      </div>
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        title="注销后该账号在系统中不再显示，用户名将被释放，可重新注册同名账号"
+        class="danger-tip"
+      />
+      <el-button type="danger" plain :loading="deactivating" @click="deactivate">注销账户</el-button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { changePassword, getMe } from '@/api/auth'
+import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { changePassword, deactivateAccount, getMe } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
+const router = useRouter()
 const auth = useAuthStore()
 const saving = ref(false)
+const deactivating = ref(false)
+const isAdmin = computed(() => Boolean(auth.user?.roles?.includes('ADMIN')))
 const form = reactive({
   oldPassword: '',
   newPassword: '',
@@ -78,6 +98,31 @@ async function submit() {
     saving.value = false
   }
 }
+
+async function deactivate() {
+  try {
+    await ElMessageBox.confirm(
+      '注销后账号将立即失效、无法登录，名下收藏、行程等数据将被清除，且不可恢复。确定注销吗？',
+      '账户注销',
+      { type: 'warning', confirmButtonText: '确认注销', cancelButtonText: '再想想' }
+    )
+  } catch {
+    return // 用户取消
+  }
+  deactivating.value = true
+  try {
+    await deactivateAccount()
+    // 后端已拉黑当前 token，本地凭据直接清空
+    auth.token = ''
+    auth.user = null
+    localStorage.removeItem('wenlv_token')
+    localStorage.removeItem('wenlv_user')
+    ElMessage.success('账户已注销')
+    await router.push('/login')
+  } finally {
+    deactivating.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -85,5 +130,9 @@ async function submit() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+}
+
+.danger-tip {
+  margin-bottom: 16px;
 }
 </style>

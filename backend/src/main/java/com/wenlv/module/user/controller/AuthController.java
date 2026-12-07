@@ -58,4 +58,13 @@ public class AuthController {
         authService.logout(authorization);
         return Result.ok();
     }
+
+    @PostMapping("/deactivate")
+    public Result<Void> deactivate(@AuthenticationPrincipal User user,
+                                   @RequestHeader(value = "Authorization", required = false) String authorization) {
+        authService.deactivate(user);
+        // 注销成功后立即拉黑当前 token，前端引导回登录页
+        authService.logout(authorization);
+        return Result.ok();
+    }
 }
