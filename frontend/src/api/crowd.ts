@@ -49,3 +49,31 @@ export function getForecast(attractionId: number, date?: string) {
 export function getHeatmap(city?: string) {
   return request.get<unknown, ApiResult<{ attractionId: number; count: number; level: string }[]>>('/crowd/heatmap', { params: { city } })
 }
+
+export interface CrowdAlert {
+  attractionId: number
+  name: string
+  city: string
+  hour: number
+  count: number
+  capacity: number
+  utilization: number
+  level: string
+}
+
+/** 人流预警列表（利用率超阈值或 high/peak） */
+export function getCrowdAlerts() {
+  return request.get<unknown, ApiResult<CrowdAlert[]>>('/crowd/alerts')
+}
+
+export interface HeatmapMatrix {
+  date: string
+  attractions: string[]
+  hours: number[]
+  matrix: number[][]
+}
+
+/** 景区 × 24小时 人流热力矩阵 */
+export function getHeatmapMatrix() {
+  return request.get<unknown, ApiResult<HeatmapMatrix>>('/crowd/heatmap-matrix')
+}

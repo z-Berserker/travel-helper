@@ -70,4 +70,16 @@ public class CrowdController {
             @RequestParam(required = false) String city) {
         return Result.ok(crowdService.getHeatmapData(city));
     }
+
+    /** 人流预警：容量利用率超阈值或拥挤等级 high/peak 的景区（Dashboard 告警卡片） */
+    @GetMapping("/alerts")
+    public Result<List<Map<String, Object>>> getAlerts() {
+        return Result.ok(crowdService.getAlerts());
+    }
+
+    /** 景区 × 24小时 人流热力矩阵（Dashboard echarts heatmap） */
+    @GetMapping("/heatmap-matrix")
+    public Result<Map<String, Object>> getHeatmapMatrix() {
+        return Result.ok(crowdService.getHeatmapMatrix());
+    }
 }

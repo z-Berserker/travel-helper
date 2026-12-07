@@ -2,25 +2,131 @@ package com.wenlv.module.attraction.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wenlv.common.BusinessException;
+import com.wenlv.module.attraction.entity.Attraction;
 import com.wenlv.module.attraction.entity.CrowdData;
 import com.wenlv.module.attraction.entity.CrowdForecast;
+import com.wenlv.module.attraction.mapper.AttractionMapper;
 import com.wenlv.module.attraction.mapper.CrowdDataMapper;
 import com.wenlv.module.attraction.mapper.CrowdForecastMapper;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class CrowdService {
 
+    /** 人流预警阈值：容量利用率超过 80% 判定为预警 */
+    public static final int ALERT_UTILIZATION_THRESHOLD = 80;
+    private static final List<String> ALERT_LEVELS = List.of("high", "peak");
+
     private final CrowdDataMapper crowdDataMapper;
     private final CrowdForecastMapper crowdForecastMapper;
+    private final AttractionMapper attractionMapper;
 
-    public CrowdService(CrowdDataMapper crowdDataMapper, CrowdForecastMapper crowdForecastMapper) {
+    public CrowdService(CrowdDataMapper crowdDataMapper, CrowdForecastMapper crowdForecastMapper,
+                        AttractionMapper attractionMapper) {
         this.crowdDataMapper = crowdDataMapper;
         this.crowdForecastMapper = crowdForecastMapper;
+        this.attractionMapper = attractionMapper;
+    }
+
+    /**
+     * 人流预警列表：今日当前时刻，容量利用率超阈值或拥挤等级为 high/peak 的景区。
+     * 供 Dashboard 阈值告警卡片展示。
+     */
+    public List<Map<String, Object>> getAlerts() {
+        LocalDate today = LocalDate.now();
+        int currentHour = LocalTime.now().getHour();
+
+        LambdaQueryWrapper<CrowdData> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(CrowdData::getDate, today)
+                .eq(CrowdData::getHour, currentHour);
+        List<CrowdData> list = crowdDataMapper.selectList(wrapper);
+
+        List<Long> hitIds = new ArrayList<>();
+        for (CrowdData cd : list) {
+            if (cd.getCapacity() == null || cd.getCapacity() <= 0) continue;
+            int utilization = (int) Math.round(cd.getCrowdCount() * 100.0 / cd.getCapacity());
+            if (utilization >= ALERT_UTILIZATION_THRESHOLD || ALERT_LEVELS.contains(cd.getCrowdLevel())) {
+                hitIds.add(cd.getAttractionId());
+            }
+        }
+        Map<Long, Attraction> attractions = hitIds.isEmpty() ? Map.of()
+                : attractionMapper.selectBatchIds(hitIds).stream()
+                        .collect(Collectors.toMap(Attraction::getId, a -> a));
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (CrowdData cd : list) {
+            if (!hitIds.contains(cd.getAttractionId())) continue;
+            Attraction a = attractions.get(cd.getAttractionId());
+            int utilization = (int) Math.round(cd.getCrowdCount() * 100.0 / cd.getCapacity());
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("attractionId", cd.getAttractionId());
+            item.put("name", a != null ? a.getName() : "未知景区");
+            item.put("city", a != null ? a.getCity() : "");
+            item.put("hour", cd.getHour());
+            item.put("count", cd.getCrowdCount());
+            item.put("capacity", cd.getCapacity());
+            item.put("utilization", utilization);
+            item.put("level", cd.getCrowdLevel());
+            result.add(item);
+        }
+        // 按利用率降序，最挤的排前面
+        result.sort((x, y) -> Integer.compare((int) y.get("utilization"), (int) x.get("utilization")));
+        return result;
+    }
+
+    /**
+     * 热力矩阵：今日人流最多的前 N 个景区 × 24 小时的人流量矩阵。
+     * 供 Dashboard echarts heatmap 展示。
+     */
+    public Map<String, Object> getHeatmapMatrix() {
+        LocalDate today = LocalDate.now();
+        LambdaQueryWrapper<CrowdData> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(CrowdData::getDate, today).orderByAsc(CrowdData::getHour);
+        List<CrowdData> list = crowdDataMapper.selectList(wrapper);
+
+        // 按景区分组，取当日记录最多（即数据最全）的前 8 个景区
+        Map<Long, List<CrowdData>> byAttraction = new LinkedHashMap<>();
+        for (CrowdData cd : list) {
+            byAttraction.computeIfAbsent(cd.getAttractionId(), k -> new ArrayList<>()).add(cd);
+        }
+        List<Long> topIds = byAttraction.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getValue().size(), a.getValue().size()))
+                .limit(8)
+                .map(Map.Entry::getKey)
+                .collect(java.util.stream.Collectors.toList());
+
+        Map<Long, Attraction> attractions = topIds.isEmpty() ? Map.of()
+                : attractionMapper.selectBatchIds(topIds).stream()
+                        .collect(Collectors.toMap(Attraction::getId, a -> a));
+
+        List<String> names = new ArrayList<>();
+        List<List<Integer>> matrix = new ArrayList<>();
+        for (Long id : topIds) {
+            Attraction a = attractions.get(id);
+            names.add(a != null ? a.getName() : "景区#" + id);
+            Integer[] hours = new Integer[24];
+            Arrays.fill(hours, 0);
+            for (CrowdData cd : byAttraction.get(id)) {
+                if (cd.getHour() != null && cd.getHour() >= 0 && cd.getHour() < 24) {
+                    hours[cd.getHour()] = cd.getCrowdCount();
+                }
+            }
+            matrix.add(Arrays.asList(hours));
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("date", today.toString());
+        result.put("attractions", names);
+        result.put("hours", List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23));
+        result.put("matrix", matrix);
+        return result;
     }
 
     /** 获取景区某天的人流量数据（按小时） */
