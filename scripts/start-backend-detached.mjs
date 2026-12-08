@@ -57,7 +57,11 @@ function findJavaw() {
 
 const env = {
   ...loadEnvFile(join(scriptDir, '.env.local')),
-  ...loadEnvFile(join(scriptDir, '.env.cloud.local')),
+}
+// .env.cloud.local 仅用于云端部署（cloud/local,obs profile），其未开通项为空值；
+// 空值不得覆盖 .env.local 的本地值（否则本地启动会因 DB_PASSWORD 为空连不上数据库）
+for (const [k, v] of Object.entries(loadEnvFile(join(scriptDir, '.env.cloud.local')))) {
+  if (v !== '') env[k] = v
 }
 // 会话可能注入 SERVER__PORT/PORT，Spring 会误当服务端口用
 for (const k of ['SERVER__PORT', 'PORT', 'SERVER_PORT']) delete env[k]

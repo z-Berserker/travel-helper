@@ -95,13 +95,18 @@ function Invoke-MySqlExec {
 function Invoke-MySqlFile {
     param($Exe, [string[]]$ArgsList, [string]$Path)
     $prev = $ErrorActionPreference
+    $prevOut = $OutputEncoding
     $ErrorActionPreference = 'Continue'
     try {
         # 用管道喂给 mysql：避免中文路径在 mysql 客户端里变成乱码
+        # 注意：PowerShell 5.1 的 $OutputEncoding 默认是 ASCII，管道里的中文会变成 '?' 写进库
+        # （曾导致 17_more_hotels.sql 导入后城市名全为 '??'）；必须临时切到 UTF-8
+        $OutputEncoding = [System.Text.Encoding]::UTF8
         $sqlText = Get-Content -LiteralPath $Path -Encoding UTF8 -Raw
         $sqlText | & $Exe @ArgsList --default-character-set=utf8mb4
         $code = $LASTEXITCODE
     } finally {
+        $OutputEncoding = $prevOut
         $ErrorActionPreference = $prev
     }
     return $code
@@ -393,7 +398,9 @@ if (-not $mysql) {
         Write-Ok "数据库已存在（酒店 $hotels 家），跳过导入"
         Write-Note '需要重建请加参数 -ResetDb（会清空数据）'
         # 幂等增量脚本：已有库不会走全量导入，但新增表需要用 CREATE TABLE IF NOT EXISTS 补上
-        $incrementalScripts = @('16_trip_reminder.sql')
+        # 17/18/19 号为幂等酒店补充（WHERE NOT EXISTS）：07_real_hotels.sql 含 TRUNCATE 重建
+        # 17 城基础数据，重建后必须补跑 17-19 号恢复其余城市（含前端下拉全部城市）
+        $incrementalScripts = @('16_trip_reminder.sql', '17_more_hotels.sql', '18_more_hotels.sql', '19_more_hotels.sql')
         foreach ($name in $incrementalScripts) {
             $incFile = Join-Path $sqlDir $name
             if (-not (Test-Path $incFile)) { continue }

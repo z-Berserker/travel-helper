@@ -21,6 +21,7 @@ function findMavenHome() {
   const bases = [
     process.env.MAVEN_HOME,
     process.env.M2_HOME,
+    join(root, '.tools', 'maven'), // 项目自带 Maven（.tools/ 不入 git，随本机存放）
     'C:/Program Files/JetBrains',
     'C:/Program Files/apache-maven',
     'C:/apache-maven',
