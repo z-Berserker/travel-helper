@@ -58,6 +58,18 @@ public class AttractionController {
         return Result.ok(attractionService.stats());
     }
 
+    /**
+     * 附近景区（GPS 围栏）：按距离排序返回指定半径内的景区。
+     */
+    @GetMapping("/nearby")
+    public Result<List<Map<String, Object>>> nearby(
+            @RequestParam double latitude,
+            @RequestParam double longitude,
+            @RequestParam(defaultValue = "5") double radiusKm,
+            @RequestParam(defaultValue = "10") int limit) {
+        return Result.ok(attractionService.nearby(latitude, longitude, radiusKm, limit));
+    }
+
     @GetMapping("/{id}")
     public Result<Attraction> detail(@PathVariable Long id) {
         return Result.ok(attractionService.getById(id));

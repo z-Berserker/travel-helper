@@ -5,6 +5,51 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/images/icon-app.png" />
     <title>觅行云小游</title>
+    <script src="/theme-manifest.js"></script>
+    <script>
+      // 首屏前应用主题与元素风格，避免刷新时闪烁；支持 ?theme=xxx 直接指定
+      // 风格清单由构建脚本 scripts/gen-theme-manifest.mjs 从预置定义生成，新增风格无需手改此文件
+      ;(function () {
+        var manifest = window.__WENLV_THEME_MANIFEST__ || { keys: [], darkKeys: [], decorators: {} }
+        var keys = manifest.keys || []
+        var darkKeys = manifest.darkKeys || []
+        var decorators = manifest.decorators || {}
+        try {
+          var param = new URLSearchParams(location.search).get('theme')
+          var key = param && keys.indexOf(param) >= 0
+            ? param
+            : (localStorage.getItem('wenlv-theme') || keys[0] || 'qinglv')
+          if (keys.length && keys.indexOf(key) < 0) {
+            key = keys[0]
+          }
+          document.documentElement.setAttribute('data-theme', key)
+          if (darkKeys.indexOf(key) >= 0) {
+            document.documentElement.classList.add('dark')
+          }
+          Object.keys(decorators).forEach(function (styleKey) {
+            (decorators[styleKey] || []).forEach(function (className) {
+              document.documentElement.classList.remove(className)
+            })
+          })
+          ;(decorators[key] || []).forEach(function (className) {
+            document.documentElement.classList.add(className)
+          })
+          var ap = null
+          try {
+            ap = JSON.parse(localStorage.getItem('wenlv-appearance') || 'null')
+          } catch (e) {
+            ap = null
+          }
+          if (ap) {
+            document.documentElement.setAttribute('data-card-style', ap.cardStyle || 'default')
+            document.documentElement.setAttribute('data-bg-pattern', ap.bgPattern || 'none')
+            document.documentElement.setAttribute('data-radius', ap.radius || 'md')
+          }
+        } catch (e) {
+          /* 忽略 */
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

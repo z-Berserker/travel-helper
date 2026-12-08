@@ -54,6 +54,8 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import echarts from '@/utils/echarts'
+import { themeChangeBus } from '@/theme'
+import { themeChartColors } from '@/utils/theme-colors'
 import { getCurrentCrowd, getDailyCrowd, getWeekTrend, getForecast, type CurrentCrowd, type CrowdHourData, type TrendData, type CrowdForecast } from '@/api/crowd'
 
 const props = defineProps<{ attractionId: number }>()
@@ -103,16 +105,28 @@ function renderHourChart() {
     return
   }
 
-  const colors: Record<string, string> = { low: '#67c23a', medium: '#e6a23c', high: '#f56c6c', peak: '#f56c6c' }
+  const levelColors: Record<string, string> = { low: '#67c23a', medium: '#e6a23c', high: '#f56c6c', peak: '#f56c6c' }
+  const colors = themeChartColors()
   hourChart.setOption({
     tooltip: { trigger: 'axis', formatter: (p: any) => `${p[0].name}:00<br/>人数: ${p[0].value}` },
-    xAxis: { type: 'category', data: hourData.value.map(d => d.hour), name: '时' },
-    yAxis: { type: 'value', name: '人数' },
+    xAxis: {
+      type: 'category',
+      data: hourData.value.map(d => d.hour),
+      name: '时',
+      axisLabel: { color: colors.text },
+      axisLine: { lineStyle: { color: colors.line } }
+    },
+    yAxis: {
+      type: 'value',
+      name: '人数',
+      axisLabel: { color: colors.text },
+      splitLine: { lineStyle: { color: colors.split } }
+    },
     series: [{
       type: 'bar',
       data: hourData.value.map(d => ({
         value: d.count,
-        itemStyle: { color: colors[d.level] || '#409eff' }
+        itemStyle: { color: levelColors[d.level] || colors.primary }
       })),
       barWidth: '60%'
     }],
@@ -130,16 +144,27 @@ function renderTrendChart() {
     return
   }
 
+  const colors = themeChartColors()
   trendChart.setOption({
     tooltip: { trigger: 'axis' },
-    xAxis: { type: 'category', data: trendData.value.map(d => d.date.slice(5)) },
-    yAxis: { type: 'value', name: '峰值人数' },
+    xAxis: {
+      type: 'category',
+      data: trendData.value.map(d => d.date.slice(5)),
+      axisLabel: { color: colors.text },
+      axisLine: { lineStyle: { color: colors.line } }
+    },
+    yAxis: {
+      type: 'value',
+      name: '峰值人数',
+      axisLabel: { color: colors.text },
+      splitLine: { lineStyle: { color: colors.split } }
+    },
     series: [{
       type: 'line',
       data: trendData.value.map(d => d.maxCount),
       smooth: true,
-      areaStyle: { opacity: 0.3 },
-      itemStyle: { color: '#409eff' }
+      areaStyle: { opacity: 0.3, color: colors.primary },
+      itemStyle: { color: colors.primary }
     }],
     grid: { left: 50, right: 20, top: 30, bottom: 30 }
   })
@@ -173,13 +198,23 @@ function handleResize() {
   trendChart?.resize()
 }
 
+let unsubscribeTheme: (() => void) | null = null
+
 onMounted(() => {
   loadData()
   window.addEventListener('resize', handleResize)
+  unsubscribeTheme = themeChangeBus.subscribe(() => {
+    renderHourChart()
+    renderTrendChart()
+  })
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  if (unsubscribeTheme) {
+    unsubscribeTheme()
+    unsubscribeTheme = null
+  }
   hourChart?.dispose()
   hourChart = null
   trendChart?.dispose()
@@ -195,11 +230,11 @@ watch(() => props.attractionId, () => loadData())
 .panel-header .title { font-size: 16px; font-weight: bold; }
 .current-crowd { text-align: center; margin-bottom: 20px; }
 .crowd-number { margin-bottom: 12px; }
-.crowd-number .count { font-size: 36px; font-weight: bold; color: #409eff; }
-.crowd-number .unit { font-size: 14px; color: #999; margin-left: 4px; }
+.crowd-number .count { font-size: 36px; font-weight: bold; color: var(--wenlv-primary); }
+.crowd-number .unit { font-size: 14px; color: var(--wenlv-muted); margin-left: 4px; }
 .weather-info { margin-top: 8px; color: #666; font-size: 14px; }
 .chart-section { margin-top: 20px; }
-.chart-section h4 { margin-bottom: 8px; color: #333; }
+.chart-section h4 { margin-bottom: 8px; color: var(--wenlv-text); }
 .chart-container { height: 200px; }
 .forecast-section { margin-top: 20px; }
 </style>

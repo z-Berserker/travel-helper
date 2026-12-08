@@ -332,13 +332,13 @@ onUnmounted(() => {
 .page-title {
   margin: 0 0 6px;
   font-size: 24px;
-  color: #1f2329;
+  color: var(--wenlv-text);
 }
 
 .page-sub {
   margin: 0;
   font-size: 13px;
-  color: #86909c;
+  color: var(--wenlv-muted);
 }
 
 .stat-row {
@@ -352,7 +352,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 14px;
-  background: #fff;
+  background: var(--wenlv-card-bg);
   border-radius: 12px;
   padding: 18px 22px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
@@ -373,7 +373,7 @@ onUnmounted(() => {
 }
 
 .stat-icon.today {
-  background: #e8f1ff;
+  background: var(--wenlv-primary-soft);
 }
 
 .stat-icon.notice {
@@ -383,17 +383,17 @@ onUnmounted(() => {
 .stat-value {
   font-size: 24px;
   font-weight: 700;
-  color: #1f2329;
+  color: var(--wenlv-text);
   line-height: 1.2;
 }
 
 .stat-label {
   font-size: 12px;
-  color: #86909c;
+  color: var(--wenlv-muted);
 }
 
 .reminder-tabs {
-  background: #fff;
+  background: var(--wenlv-card-bg);
   border-radius: 12px;
   padding: 8px 20px 20px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
@@ -406,7 +406,7 @@ onUnmounted(() => {
 }
 
 .time-main {
-  color: #1f2329;
+  color: var(--wenlv-text);
   font-size: 13px;
 }
 
@@ -416,12 +416,12 @@ onUnmounted(() => {
 }
 
 .title-cell {
-  color: #1f2329;
+  color: var(--wenlv-text);
   font-weight: 500;
 }
 
 .content-cell {
-  color: #86909c;
+  color: var(--wenlv-muted);
   font-size: 12px;
   margin-top: 2px;
   white-space: nowrap;
@@ -430,7 +430,7 @@ onUnmounted(() => {
 }
 
 .trip-name {
-  color: #4e5969;
+  color: var(--wenlv-muted);
   font-size: 13px;
 }
 
@@ -449,7 +449,7 @@ onUnmounted(() => {
 
 .notice-summary {
   font-size: 13px;
-  color: #86909c;
+  color: var(--wenlv-muted);
 }
 
 .notice-list {
@@ -469,7 +469,7 @@ onUnmounted(() => {
 }
 
 .notice-item:hover {
-  background: #f7f9fc;
+  background: var(--wenlv-soft-bg);
 }
 
 .notice-item.unread {
@@ -497,19 +497,19 @@ onUnmounted(() => {
 .notice-title {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--wenlv-text);
 }
 
 .notice-content {
   font-size: 13px;
-  color: #4e5969;
+  color: var(--wenlv-muted);
   margin-top: 4px;
   line-height: 1.5;
 }
 
 .notice-meta {
   font-size: 12px;
-  color: #a8b0bd;
+  color: var(--wenlv-muted);
   margin-top: 6px;
 }
 </style>

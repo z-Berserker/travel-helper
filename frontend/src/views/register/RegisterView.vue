@@ -1,5 +1,8 @@
 <template>
   <div class="register-page">
+    <div class="theme-corner">
+      <ThemeSwitcher compact />
+    </div>
     <div class="register-card">
       <div class="brand-block">
         <img class="logo" src="/images/icon-app.png" alt="觅行云小游" />
@@ -55,6 +58,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import ThemeSwitcher from '@/components/common/ThemeSwitcher.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -130,15 +134,25 @@ async function submit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
+  background: var(--wenlv-login-bg);
+  position: relative;
+  transition: background 0.26s ease;
+}
+
+.theme-corner {
+  position: fixed;
+  top: 22px;
+  right: 26px;
+  z-index: 10;
 }
 
 .register-card {
   width: 420px;
-  background: #fff;
-  border-radius: 12px;
+  background: var(--wenlv-card-bg);
+  border-radius: var(--wenlv-radius, 12px);
   padding: 40px 36px 28px;
-  box-shadow: 0 8px 30px rgba(17, 24, 39, 0.06);
+  box-shadow: var(--wenlv-shadow);
+  transition: background-color 0.26s ease, box-shadow 0.26s ease;
 }
 
 .brand-block {
@@ -150,7 +164,7 @@ async function submit() {
   width: 48px;
   height: 48px;
   margin: 0 auto 12px;
-  border-radius: 12px;
+  border-radius: var(--wenlv-radius, 12px);
   object-fit: cover;
   background: var(--wenlv-primary);
   color: #fff;

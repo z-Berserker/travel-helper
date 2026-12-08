@@ -428,7 +428,7 @@ onMounted(() => {
 /* 关键字下拉补齐 */
 .kw-sugg { display: flex; align-items: center; gap: 8px; }
 .kw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kw-sub { flex-shrink: 0; font-size: 11px; color: #86909c; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kw-sub { flex-shrink: 0; font-size: 11px; color: var(--wenlv-muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .cover {
   width: 56px;
@@ -440,8 +440,8 @@ onMounted(() => {
   width: 56px;
   height: 40px;
   border-radius: 4px;
-  background: #f1f5f9;
-  color: #94a3b8;
+  background: var(--wenlv-soft-bg);
+  color: var(--wenlv-muted);
   font-size: 11px;
   display: flex;
   align-items: center;

@@ -143,3 +143,20 @@ export function hasCheckedIn(id: number | string) {
 export function myVisits() {
   return request.get<unknown, ApiResult<MyVisits>>('/attractions/visits/my')
 }
+/* ============ 附近景区（语音导览 GPS 围栏） ============ */
+
+export interface NearbyAttraction extends Attraction {
+  /** 与当前位置的球面距离（公里） */
+  distanceKm: number
+  coverImageSigned?: string
+}
+
+/** 查询当前位置附近 radiusKm 公里内的景区，按距离从近到远排序 */
+export function nearbyAttractions(params: {
+  latitude: number
+  longitude: number
+  radiusKm?: number
+  limit?: number
+}) {
+  return request.get<unknown, ApiResult<NearbyAttraction[]>>('/attractions/nearby', { params })
+}

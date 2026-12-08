@@ -60,7 +60,7 @@ const blocks = computed(() => parseBlocks(props.text))
 .md {
   font-size: 13px;
   line-height: 1.7;
-  color: #1f2329;
+  color: var(--wenlv-text);
   white-space: normal;
   word-break: break-word;
 }
@@ -77,7 +77,7 @@ const blocks = computed(() => parseBlocks(props.text))
 
 .md-head {
   font-weight: 600;
-  color: #1f2329;
+  color: var(--wenlv-text);
   margin: 14px 0 6px;
   line-height: 1.45;
 }
@@ -92,7 +92,7 @@ const blocks = computed(() => parseBlocks(props.text))
 .md-head-5,
 .md-head-6 {
   font-size: 13px;
-  color: #4e5969;
+  color: var(--wenlv-muted);
 }
 
 .md-p {
@@ -117,7 +117,7 @@ const blocks = computed(() => parseBlocks(props.text))
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #b6c2d2;
+  background: var(--wenlv-muted);
 }
 .md-list.ordered {
   counter-reset: md-ol;
@@ -136,17 +136,17 @@ const blocks = computed(() => parseBlocks(props.text))
   border-radius: 0;
   font-size: 12px;
   font-weight: 600;
-  color: #287dfa;
+  color: var(--wenlv-primary);
 }
 
 .md-tok.bold {
   font-weight: 600;
-  color: #1f2329;
+  color: var(--wenlv-text);
 }
 .md-tok.code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  background: #eef1f6;
+  background: var(--wenlv-tag-bg);
   border-radius: 4px;
   padding: 1px 5px;
 }
@@ -169,31 +169,31 @@ const blocks = computed(() => parseBlocks(props.text))
 }
 .md-table th,
 .md-table td {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--wenlv-border);
   padding: 6px 9px;
   text-align: left;
   vertical-align: top;
 }
 .md-table th {
-  background: #f5f7fa;
+  background: var(--wenlv-soft-bg);
   font-weight: 600;
-  color: #1f2329;
+  color: var(--wenlv-text);
   white-space: nowrap;
 }
 .md-table td {
-  color: #37474f;
+  color: var(--wenlv-text);
 }
 
 .md-code {
   margin: 6px 0 12px;
   padding: 10px 12px;
-  background: #f6f8fa;
-  border: 1px solid #eaeef2;
+  background: var(--wenlv-soft-bg);
+  border: 1px solid var(--wenlv-border-weak);
   border-radius: 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.55;
-  color: #37474f;
+  color: var(--wenlv-text);
   white-space: pre;
   overflow-x: auto;
 }

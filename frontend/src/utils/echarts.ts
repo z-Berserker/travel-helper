@@ -19,9 +19,9 @@ import { CanvasRenderer } from 'echarts/renderers'
 
 echarts.use([
   BarChart,
+  HeatmapChart,
   LineChart,
   PieChart,
-  HeatmapChart,
   GridComponent,
   LegendComponent,
   TitleComponent,

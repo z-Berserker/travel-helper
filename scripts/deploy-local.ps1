@@ -180,6 +180,42 @@ function Find-MySql {
     return $null
 }
 
+# 3306 未监听时，尝试自动启动同目录下的 mysqld（解压版 MySQL 常用形态）
+function Ensure-MySqlRunning {
+    param([string]$MySqlExe, [string]$Port = '3306')
+
+    if (Get-NetTCPConnection -LocalPort ([int]$Port) -State Listen -ErrorAction SilentlyContinue) { return $true }
+
+    $mysqld = $null
+    if ($MySqlExe) {
+        $candidate = Join-Path (Split-Path -Parent $MySqlExe) 'mysqld.exe'
+        if (Test-Path $candidate) { $mysqld = $candidate }
+    }
+    if (-not $mysqld) {
+        $cmd = Get-Command mysqld -ErrorAction SilentlyContinue
+        if ($cmd) { $mysqld = $cmd.Source }
+    }
+    if (-not $mysqld) { return $false }
+
+    $homeDir = Split-Path -Parent (Split-Path -Parent $mysqld)
+    $ini = Join-Path $homeDir 'my.ini'
+
+    # Windows 下 InnoDB native AIO 会触发断言崩溃（os0file.cc:3776），
+    # 通过命令行参数关闭即可，不修改用户的 my.ini（避免误写进 [client] 段）
+    Write-Warn2 "MySQL 未启动，正在自动启动：$mysqld"
+    $startArgs = @('--innodb-use-native-aio=0')
+    if (Test-Path $ini) { $startArgs = @("--defaults-file=$ini") + $startArgs }
+    Start-Process -FilePath $mysqld -ArgumentList $startArgs -WorkingDirectory $homeDir -WindowStyle Hidden
+    for ($i = 0; $i -lt 60; $i++) {
+        Start-Sleep -Milliseconds 500
+        if (Get-NetTCPConnection -LocalPort ([int]$Port) -State Listen -ErrorAction SilentlyContinue) {
+            Write-Ok "MySQL 已启动并监听 $Port"
+            return $true
+        }
+    }
+    return $false
+}
+
 # 找可用的 Maven：PATH → MAVEN_HOME → .tools → IDEA 内置
 function Find-Maven {
     $cmd = Get-Command mvn -ErrorAction SilentlyContinue
@@ -374,6 +410,9 @@ if (-not $mysql) {
     Write-Note '或手工执行 sql\ 下脚本（首次需要 01~15 全部）'
 } else {
     Write-Ok "mysql 客户端：$mysql"
+    if (-not (Ensure-MySqlRunning -MySqlExe $mysql -Port $dbPort)) {
+        Fail 'MySQL 3306 未运行，自动启动失败' "请先双击 MySQL 安装目录下的 start-mysql.cmd 启动，再重跑本脚本"
+    }
     $mysqlArgs = @('-h', $dbHost, '-P', $dbPort, '-u', $dbUser, "-p$dbPass")
 
     # 判断"库是否存在"而不是"表里有没有列"：库存在就绝不重复导入，

@@ -95,7 +95,7 @@ const plainNotes = computed(() => {
 .dd-title {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--wenlv-text);
   line-height: 1.5;
   padding-bottom: 2px;
 }
@@ -105,7 +105,7 @@ const plainNotes = computed(() => {
   overflow-x: hidden;
   border: 1px solid #e9eef6;
   border-radius: 10px;
-  background: #fff;
+  background: var(--wenlv-card-bg);
 }
 
 /* fixed 布局 + 100% 宽：四列按比例收窄并折行，窄面板内不再横向溢出 */
@@ -117,8 +117,8 @@ const plainNotes = computed(() => {
 }
 
 .dd-table th {
-  background: #f5f8fc;
-  color: #4e5969;
+  background: var(--wenlv-soft-bg);
+  color: var(--wenlv-muted);
   font-weight: 600;
   text-align: left;
   padding: 8px 8px;
@@ -129,7 +129,7 @@ const plainNotes = computed(() => {
 .dd-table td {
   padding: 8px 8px;
   border-bottom: 1px solid #f3f6fa;
-  color: #37474f;
+  color: var(--wenlv-text);
   line-height: 1.5;
   vertical-align: top;
   word-break: break-word;
@@ -138,7 +138,7 @@ const plainNotes = computed(() => {
 
 .dd-table tr:last-child td { border-bottom: none; }
 
-.dd-table .col-time { width: 78px; color: #287dfa; font-weight: 600; white-space: nowrap; }
+.dd-table .col-time { width: 78px; color: var(--wenlv-primary); font-weight: 600; white-space: nowrap; }
 .dd-table .col-plan { width: 34%; }
 .dd-table .col-highlight { width: auto; }
 .dd-table .col-tip { width: 30%; color: #8a6d3b; }
@@ -152,7 +152,7 @@ const plainNotes = computed(() => {
 .dd-item {
   display: flex;
   gap: 10px;
-  background: #f7f9fc;
+  background: var(--wenlv-soft-bg);
   border-radius: 10px;
   padding: 10px 12px;
 }
@@ -178,7 +178,7 @@ const plainNotes = computed(() => {
   display: inline-block;
   font-size: 12px;
   font-weight: 600;
-  color: #287dfa;
+  color: var(--wenlv-primary);
   margin-bottom: 2px;
 }
 
@@ -186,7 +186,7 @@ const plainNotes = computed(() => {
   margin: 0;
   font-size: 13px;
   line-height: 1.65;
-  color: #37474f;
+  color: var(--wenlv-text);
   word-break: break-word;
 }
 
@@ -194,14 +194,14 @@ const plainNotes = computed(() => {
   margin: 0;
   font-size: 13px;
   line-height: 1.65;
-  color: #4e5969;
+  color: var(--wenlv-muted);
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .dd-empty {
   font-size: 13px;
-  color: #a9b1bb;
+  color: var(--wenlv-muted);
   padding: 8px 0;
 }
 </style>

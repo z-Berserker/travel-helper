@@ -203,7 +203,7 @@ watch(() => props.visible, (v) => {
 
 .popup-card {
   position: relative;
-  background: #fff;
+  background: var(--wenlv-card-bg);
   border-radius: 14px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
   overflow: hidden;
@@ -256,8 +256,8 @@ watch(() => props.visible, (v) => {
 .hero-fallback {
   width: 100%;
   height: 100%;
-  background: #f1f5f9;
-  color: #94a3b8;
+  background: var(--wenlv-soft-bg);
+  color: var(--wenlv-muted);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -296,7 +296,7 @@ watch(() => props.visible, (v) => {
 .popup-title {
   font-size: 20px;
   font-weight: 700;
-  color: #1f2329;
+  color: var(--wenlv-text);
   margin: 0;
   flex: 1;
 }
@@ -316,22 +316,22 @@ watch(() => props.visible, (v) => {
   flex-wrap: wrap;
   gap: 6px;
   font-size: 13px;
-  color: #86909c;
+  color: var(--wenlv-muted);
   margin-bottom: 16px;
 }
 .info-item {
-  color: #4e5969;
+  color: var(--wenlv-muted);
 }
 .info-tag {
-  background: #f2f3f5;
-  color: #4e5969;
+  background: var(--wenlv-soft-bg);
+  color: var(--wenlv-muted);
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
 }
 .info-tag.level {
-  background: #e8f1ff;
-  color: #287dfa;
+  background: var(--wenlv-primary-soft);
+  color: var(--wenlv-primary);
   font-weight: 600;
 }
 
@@ -342,19 +342,19 @@ watch(() => props.visible, (v) => {
 .section-title {
   font-size: 14px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--wenlv-text);
   margin-bottom: 8px;
 }
 .section-text {
   font-size: 13px;
-  color: #4e5969;
+  color: var(--wenlv-muted);
   line-height: 1.7;
   margin: 0;
 }
 
 /* ---- AI 文化背景区块 ---- */
 .ai-section {
-  background: #f7f9fc;
+  background: var(--wenlv-soft-bg);
   border-radius: 10px;
   padding: 14px 16px;
 }
@@ -382,7 +382,7 @@ watch(() => props.visible, (v) => {
 .ai-block-label {
   font-size: 13px;
   font-weight: 600;
-  color: #287dfa;
+  color: var(--wenlv-primary);
   margin-bottom: 4px;
   display: flex;
   align-items: center;
@@ -393,13 +393,13 @@ watch(() => props.visible, (v) => {
 }
 .ai-block-text {
   font-size: 13px;
-  color: #4e5969;
+  color: var(--wenlv-muted);
   line-height: 1.7;
   margin: 0;
 }
 .ai-fallback-text {
   font-size: 13px;
-  color: #4e5969;
+  color: var(--wenlv-muted);
   line-height: 1.7;
   margin: 0;
   white-space: pre-wrap;
@@ -408,7 +408,7 @@ watch(() => props.visible, (v) => {
 /* ---- 底部按钮 ---- */
 .popup-actions {
   padding: 14px 20px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--wenlv-border-weak);
   flex-shrink: 0;
 }
 .btn-add {
@@ -416,7 +416,7 @@ watch(() => props.visible, (v) => {
   height: 42px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(135deg, #287dfa, #4a6cf5);
+  background: linear-gradient(135deg, var(--wenlv-primary), var(--wenlv-primary-dark));
   color: #fff;
   font-size: 15px;
   font-weight: 600;

@@ -208,8 +208,8 @@ onMounted(async () => {
   height: 280px;
   border-radius: 8px;
   margin-bottom: 20px;
-  background: #f1f5f9;
-  color: #94a3b8;
+  background: var(--wenlv-soft-bg);
+  color: var(--wenlv-muted);
   font-size: 14px;
   display: flex;
   align-items: center;
@@ -225,16 +225,16 @@ onMounted(async () => {
 /* ---- 评论区 ---- */
 .review-section { margin-top: 24px; border-top: 1px solid var(--wenlv-border, #e5e7eb); padding-top: 16px; }
 .review-head h4 { margin: 0 0 12px; color: var(--wenlv-text, #1f2329); }
-.review-form { background: #f7f9fc; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.review-form { background: var(--wenlv-soft-bg); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
 .review-form-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.review-form-label { font-size: 13px; color: #4e5969; }
+.review-form-label { font-size: 13px; color: var(--wenlv-muted); }
 .review-form-score { font-size: 13px; color: #fa8c16; font-weight: 600; }
 .review-form-actions { margin-top: 10px; text-align: right; }
-.review-empty { color: #a0a8b3; font-size: 13px; padding: 16px 0; text-align: center; }
+.review-empty { color: var(--wenlv-muted); font-size: 13px; padding: 16px 0; text-align: center; }
 .review-item { padding: 12px 0; border-bottom: 1px dashed #f0f2f6; }
 .review-item:last-child { border-bottom: none; }
 .review-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.review-user { font-size: 13px; font-weight: 600; color: #1f2329; }
-.review-time { font-size: 12px; color: #a0a8b3; }
-.review-content { margin: 0; font-size: 13.5px; color: #37474f; line-height: 1.7; }
+.review-user { font-size: 13px; font-weight: 600; color: var(--wenlv-text); }
+.review-time { font-size: 12px; color: var(--wenlv-muted); }
+.review-content { margin: 0; font-size: 13.5px; color: var(--wenlv-text); line-height: 1.7; }
 </style>

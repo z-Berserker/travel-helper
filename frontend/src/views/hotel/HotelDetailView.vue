@@ -145,9 +145,9 @@ onMounted(load)
 
 <style scoped>
 .detail-page { display: flex; flex-direction: column; gap: 16px; }
-.info-card { background: #fff; border-radius: 8px; padding: 20px; display: flex; gap: 24px; }
+.info-card { background: var(--wenlv-card-bg); border-radius: 8px; padding: 20px; display: flex; gap: 24px; }
 .cover { width: 320px; height: 200px; border-radius: 8px; flex-shrink: 0; }
-.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; background: #f5f7fa; border-radius: 8px; }
+.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; background: var(--wenlv-soft-bg); border-radius: 8px; }
 .info-body { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .info-name { display: flex; align-items: center; gap: 12px; }
 .info-name h2 { margin: 0; font-size: 22px; }
@@ -156,14 +156,14 @@ onMounted(load)
 .info-meta span { display: flex; align-items: center; gap: 4px; }
 .info-tags, .info-facilities { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .fac-label { font-size: 13px; color: var(--wenlv-muted); }
-.info-desc { font-size: 14px; line-height: 1.6; color: #555; }
+.info-desc { font-size: 14px; line-height: 1.6; color: var(--wenlv-muted); }
 .info-action { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .booking-tip { font-size: 12px; color: var(--wenlv-muted); margin-top: 4px; }
-.booking-tip a { color: #409eff; }
+.booking-tip a { color: var(--wenlv-primary); }
 .price-box { display: flex; align-items: baseline; gap: 8px; }
 .price { font-size: 28px; font-weight: 700; color: #ff4d4f; }
 .origin { font-size: 14px; color: var(--wenlv-muted); text-decoration: line-through; }
-.section { background: #fff; border-radius: 8px; padding: 20px; }
+.section { background: var(--wenlv-card-bg); border-radius: 8px; padding: 20px; }
 .section h3 { margin: 0 0 16px; font-size: 16px; }
 .price-calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
 .cal-day { border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px; text-align: center; }
@@ -176,7 +176,7 @@ onMounted(load)
 .cal-stock { font-size: 11px; color: var(--wenlv-muted); }
 .review-form { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
 .review-list { display: flex; flex-direction: column; gap: 12px; }
-.review-item { padding: 12px; border-radius: 6px; background: #fafafa; }
+.review-item { padding: 12px; border-radius: 6px; background: var(--wenlv-soft-bg); }
 .rv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .rv-user { font-weight: 600; font-size: 14px; }
 .rv-time { font-size: 12px; color: var(--wenlv-muted); margin-left: auto; }

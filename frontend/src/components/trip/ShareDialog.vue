@@ -329,13 +329,13 @@ async function exportPdf() {
     win.document.write(`<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(trip.title)}</title>
 <style>
-  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #1f2329; margin: 40px; }
-  h1 { font-size: 26px; border-bottom: 3px solid #287dfa; padding-bottom: 8px; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--wenlv-text); margin: 40px; }
+  h1 { font-size: 26px; border-bottom: 3px solid var(--wenlv-primary); padding-bottom: 8px; }
   .meta { color: #6b7280; font-size: 14px; margin-bottom: 24px; }
-  h3 { color: #287dfa; margin: 18px 0 8px; }
+  h3 { color: var(--wenlv-primary); margin: 18px 0 8px; }
   li { line-height: 1.9; }
-  .share-box { margin-top: 40px; padding: 18px 24px; background: #f5f8fc; border: 1px solid #d6e8ff; border-radius: 10px; }
-  .share-box b { color: #287dfa; font-size: 24px; letter-spacing: 4px; }
+  .share-box { margin-top: 40px; padding: 18px 24px; background: var(--wenlv-soft-bg); border: 1px solid var(--wenlv-border); border-radius: 10px; }
+  .share-box b { color: var(--wenlv-primary); font-size: 24px; letter-spacing: 4px; }
   @media print { .no-print { display: none; } }
 </style></head><body>
 <h1>${escapeHtml(trip.title)}</h1>
@@ -390,7 +390,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 
 <style scoped>
 .share-body { padding: 4px 2px; }
-.share-tip { font-size: 13px; color: #86909c; line-height: 1.6; margin: 0 0 16px; }
+.share-tip { font-size: 13px; color: var(--wenlv-muted); line-height: 1.6; margin: 0 0 16px; }
 
 .share-warn {
   background: #fff7e6;
@@ -436,21 +436,21 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 .link-edit {
   border: none;
   background: transparent;
-  color: #287dfa;
+  color: var(--wenlv-primary);
   font-size: 12px;
   cursor: pointer;
 }
 
 .share-block { margin-bottom: 16px; }
-.share-label { font-size: 13px; color: #4e5969; font-weight: 600; margin-bottom: 8px; }
+.share-label { font-size: 13px; color: var(--wenlv-muted); font-weight: 600; margin-bottom: 8px; }
 .share-code-row { display: flex; align-items: center; gap: 12px; }
 .share-code {
   flex: 1;
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 4px;
-  color: #287dfa;
-  background: #f0f6ff;
+  color: var(--wenlv-primary);
+  background: var(--wenlv-primary-soft);
   border-radius: 8px;
   text-align: center;
   padding: 10px 0;
@@ -459,17 +459,17 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 .share-link-input {
   flex: 1;
   height: 34px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--wenlv-border);
   border-radius: 6px;
   padding: 0 10px;
   font-size: 12px;
-  color: #4e5969;
+  color: var(--wenlv-muted);
   outline: none;
-  background: #fafafa;
+  background: var(--wenlv-soft-bg);
 }
-.share-members { font-size: 12px; color: #86909c; }
-.muted { color: #86909c; }
+.share-members { font-size: 12px; color: var(--wenlv-muted); }
+.muted { color: var(--wenlv-muted); }
 
 .export-row { display: flex; gap: 10px; }
-.export-tip { font-size: 11.5px; color: #a0a8b3; margin: 8px 0 0; }
+.export-tip { font-size: 11.5px; color: var(--wenlv-muted); margin: 8px 0 0; }
 </style>

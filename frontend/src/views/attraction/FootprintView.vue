@@ -79,15 +79,15 @@ onMounted(async () => {
 }
 
 .map-card {
-  background: #fff;
+  background: var(--wenlv-card-bg);
   border-radius: 8px;
   overflow: hidden;
   min-height: 480px;
 }
 
 .list-card { padding-bottom: 8px; }
-.list-head { font-size: 14px; font-weight: 600; color: #1f2329; margin-bottom: 10px; }
-.list-empty { color: #a0a8b3; font-size: 13px; text-align: center; padding: 40px 0; }
+.list-head { font-size: 14px; font-weight: 600; color: var(--wenlv-text); margin-bottom: 10px; }
+.list-empty { color: var(--wenlv-muted); font-size: 13px; text-align: center; padding: 40px 0; }
 
 .visit-row {
   display: flex;
@@ -97,7 +97,7 @@ onMounted(async () => {
   border-radius: 8px;
   cursor: pointer;
 }
-.visit-row:hover { background: #f0f6ff; }
+.visit-row:hover { background: var(--wenlv-primary-soft); }
 
 .visit-cover {
   width: 56px;
@@ -115,8 +115,8 @@ onMounted(async () => {
 }
 
 .visit-info { min-width: 0; }
-.visit-name { font-size: 14px; font-weight: 500; color: #1f2329; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.visit-meta { font-size: 12px; color: #86909c; margin-top: 3px; }
+.visit-name { font-size: 14px; font-weight: 500; color: var(--wenlv-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visit-meta { font-size: 12px; color: var(--wenlv-muted); margin-top: 3px; }
 
 @media (max-width: 960px) {
   .footprint-grid { grid-template-columns: 1fr; }

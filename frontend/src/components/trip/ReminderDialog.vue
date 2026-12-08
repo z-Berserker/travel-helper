@@ -292,7 +292,7 @@ watch(
 
 <style scoped>
 .reminder-form :deep(.el-form-item__label) {
-  color: #4e5969;
+  color: var(--wenlv-muted);
 }
 
 .reopen-tip {
@@ -301,13 +301,13 @@ watch(
 
 .form-tip {
   font-size: 12px;
-  color: #86909c;
+  color: var(--wenlv-muted);
   line-height: 1.5;
 }
 
 .inline-tip {
   margin-left: 8px;
-  color: #86909c;
+  color: var(--wenlv-muted);
   font-size: 13px;
 }
 </style>

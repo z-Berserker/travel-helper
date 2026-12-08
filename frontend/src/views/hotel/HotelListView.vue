@@ -125,11 +125,7 @@ const cityParam = computed(() => {
   const v = city.value || ''
   if (!v) return { city: undefined as string | undefined, cities: undefined as string | undefined }
   if (isProvince(v)) {
-    // 直辖市/特别行政区（北京、天津、上海、重庆、香港、澳门）无下属城市列表：
-    // cities 拼出空串时回退为该省市本身的 city 精确查询，否则会丢失过滤条件变成全库推荐
-    const cities = FULL_REGIONS.find(g => g.province === v)?.cities.filter(c => c && c.trim()).join(',') || ''
-    if (cities) return { city: undefined as string | undefined, cities }
-    return { city: v, cities: undefined as string | undefined }
+    return { city: undefined as string | undefined, cities: FULL_REGIONS.find(g => g.province === v)?.cities.join(',') || undefined }
   }
   return { city: v, cities: undefined as string | undefined }
 })
@@ -199,21 +195,21 @@ onMounted(() => { reload() })
 /* 关键字下拉补齐 */
 .kw-sugg { display: flex; align-items: center; gap: 8px; }
 .kw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kw-sub { flex-shrink: 0; font-size: 11px; color: #86909c; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-bar { background: #fff; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+.kw-sub { flex-shrink: 0; font-size: 11px; color: var(--wenlv-muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-bar { background: var(--wenlv-card-bg); border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
 .tip { font-size: 13px; color: var(--wenlv-muted); }
-.filter-bar { background: #fff; border-radius: 8px; padding: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
-.section { background: #fff; border-radius: 8px; padding: 16px 20px; }
+.filter-bar { background: var(--wenlv-card-bg); border-radius: 8px; padding: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+.section { background: var(--wenlv-card-bg); border-radius: 8px; padding: 16px 20px; }
 .section-title { margin: 0 0 12px; font-size: 16px; }
 .rank-list { display: flex; flex-direction: column; gap: 12px; }
 .rank-card { display: flex; gap: 14px; align-items: stretch; padding: 12px; border-radius: 8px; border: 1px solid #f0f0f0; cursor: pointer; transition: box-shadow .2s; }
 .rank-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); }
-.rank-no { width: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--wenlv-muted); border-radius: 6px; background: #f5f7fa; flex-shrink: 0; }
+.rank-no { width: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--wenlv-muted); border-radius: 6px; background: var(--wenlv-soft-bg); flex-shrink: 0; }
 .rank-no.gold { background: linear-gradient(135deg,#ffd700,#ffb700); color: #fff; }
 .rank-no.silver { background: linear-gradient(135deg,#c0c0c0,#a8a8a8); color: #fff; }
 .rank-no.bronze { background: linear-gradient(135deg,#cd7f32,#b8732a); color: #fff; }
 .cover { width: 120px; height: 90px; border-radius: 6px; flex-shrink: 0; }
-.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 32px; background: #f5f7fa; }
+.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 32px; background: var(--wenlv-soft-bg); }
 .card-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .hotel-name { font-size: 15px; font-weight: 600; }

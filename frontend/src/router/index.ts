@@ -51,6 +51,7 @@ const router = createRouter({
           meta: { title: 'AI 伴游' }
         },
         {
+
           path: 'hotels',
           name: 'hotels',
           component: () => import('@/views/hotel/HotelListView.vue'),

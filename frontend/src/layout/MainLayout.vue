@@ -9,6 +9,7 @@
         <el-menu-item index="/dashboard">工作台</el-menu-item>
         <el-menu-item index="/attractions">{{ isAdmin ? '景区管理' : '景区浏览' }}</el-menu-item>
         <el-menu-item index="/ai">AI 伴游</el-menu-item>
+
         <el-menu-item index="/hotels">酒店排行</el-menu-item>
         <el-menu-item index="/trips">协作行程</el-menu-item>
         <el-menu-item index="/reminders">行程提醒</el-menu-item>
@@ -22,6 +23,7 @@
       <el-header class="header">
         <div class="crumb">{{ currentTitle }}</div>
         <div class="header-right">
+          <ThemeSwitcher />
           <ReminderBell />
           <el-dropdown @command="handleCommand">
             <span class="user-trigger">
@@ -55,6 +57,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import ReminderBell from '@/components/trip/ReminderBell.vue'
+import ThemeSwitcher from '@/components/common/ThemeSwitcher.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -89,10 +92,11 @@ async function handleCommand(command: string) {
 }
 
 .sidebar {
-  background: #ffffff;
+  background: var(--wenlv-sidebar-bg);
   border-right: 1px solid var(--wenlv-border);
   display: flex;
   flex-direction: column;
+  transition: background-color 0.26s ease, border-color 0.26s ease;
 }
 
 .brand {
@@ -133,14 +137,21 @@ async function handleCommand(command: string) {
   height: 44px;
 }
 
+.menu :deep(.el-menu-item.is-active) {
+  background: var(--wenlv-active-bg);
+  color: var(--wenlv-primary);
+  font-weight: 600;
+}
+
 .header {
   height: 64px;
-  background: #fff;
+  background: var(--wenlv-header-bg);
   border-bottom: 1px solid var(--wenlv-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
+  transition: background-color 0.26s ease, border-color 0.26s ease;
 }
 
 .crumb {
@@ -170,12 +181,12 @@ async function handleCommand(command: string) {
   font-size: 11px;
   padding: 1px 8px;
   border-radius: 10px;
-  background: #eef1f6;
-  color: #86909c;
+  background: var(--wenlv-tag-bg);
+  color: var(--wenlv-muted);
 }
 .role-tag.admin {
-  background: #e8f1ff;
-  color: #287dfa;
+  background: var(--wenlv-primary-soft);
+  color: var(--wenlv-primary);
   font-weight: 600;
 }
 
