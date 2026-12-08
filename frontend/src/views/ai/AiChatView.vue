@@ -2,6 +2,7 @@
   <div class="chat-page">
     <aside class="session-panel">
       <el-button type="primary" class="new-btn" @click="newSession">新对话</el-button>
+      <el-button type="danger" plain class="clear-btn" @click="clearAllSessions">🗑 一键清空全部会话</el-button>
       <div class="session-list">
         <div
           v-for="item in sessions"
@@ -46,6 +47,7 @@
         <div class="voice-row">
           <el-tag size="small" :type="locationStateType">{{ locationStateText }}</el-tag>
           <span class="voice-coord">{{ position ? `${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)}` : '未获取位置' }}</span>
+          <el-button size="small" :loading="locating" class="loc-btn" @click="requestLocation">📍 自动定位</el-button>
           <span v-if="currentAttraction" class="voice-nearest">
             🎯 {{ currentAttraction.name }} · {{ formatDistance(currentAttraction.distanceKm) }}
           </span>
@@ -53,13 +55,14 @@
           <div class="voice-spacer"></div>
           <el-select
             v-model="demoSpot"
-            placeholder="模拟位置（无 GPS 演示）"
+            placeholder="选取著名景点（长隆 / 故宫…）"
             size="small"
             clearable
+            filterable
             class="demo-select"
             @change="applyDemoSpot"
           >
-            <el-option v-for="spot in DEMO_SPOTS" :key="spot.name" :label="spot.name" :value="spot.name" />
+            <el-option v-for="spot in FAMOUS_SPOTS" :key="spot.name" :label="spot.name" :value="spot.name" />
           </el-select>
           <el-switch v-model="autoGuide" size="small" active-text="自动讲解" />
         </div>
@@ -169,8 +172,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { chatStream, deleteSession, listMessages, listSessions, type AiSession } from '@/api/ai'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { chatStream, clearSessions, deleteSession, listMessages, listSessions, type AiSession } from '@/api/ai'
 import { recommend, type Hotel } from '@/api/hotel'
 import { nearbyAttractions, type NearbyAttraction } from '@/api/attraction'
 import { buildCtripUrl } from '@/utils/ctrip'
@@ -191,13 +194,14 @@ interface PositionState {
   accuracy: number
 }
 
-const DEMO_SPOTS = [
-  { name: '广州长隆旅游度假区', latitude: 23.0065, longitude: 113.3285 },
-  { name: '北京故宫博物院', latitude: 39.9163, longitude: 116.3972 },
-  { name: '杭州西湖', latitude: 30.2461, longitude: 120.149 },
-  { name: '上海外滩', latitude: 31.2397, longitude: 121.489 },
-  { name: '成都宽窄巷子', latitude: 30.6697, longitude: 104.0554 },
-  { name: '西安秦始皇兵马俑', latitude: 34.3841, longitude: 109.2785 }
+/** 著名景点快捷定位：选中即把当前位置设为景点坐标，并自动开始讲解 */
+const FAMOUS_SPOTS = [
+  { name: '广州长隆旅游度假区', keyword: '长隆', latitude: 23.0065, longitude: 113.3285 },
+  { name: '北京故宫博物院', keyword: '故宫', latitude: 39.9163, longitude: 116.3972 },
+  { name: '杭州西湖', keyword: '西湖', latitude: 30.2461, longitude: 120.149 },
+  { name: '上海外滩', keyword: '外滩', latitude: 31.2397, longitude: 121.489 },
+  { name: '成都宽窄巷子', keyword: '宽窄巷子', latitude: 30.6697, longitude: 104.0554 },
+  { name: '西安秦始皇兵马俑', keyword: '兵马俑', latitude: 34.3841, longitude: 109.2785 }
 ]
 
 const sessions = ref<AiSession[]>([])
@@ -291,6 +295,35 @@ async function newSession() {
   input.value = ''
   streamingText.value = ''
   await refreshSessions()
+}
+
+/** 一键清空当前用户的全部历史会话（含消息），删除前二次确认 */
+async function clearAllSessions() {
+  if (!sessions.value.length) {
+    ElMessage.info('暂无历史会话')
+    return
+  }
+  const count = sessions.value.length
+  try {
+    await ElMessageBox.confirm(`确定删除全部 ${count} 个历史会话吗？删除后不可恢复。`, '一键清空', {
+      type: 'warning',
+      confirmButtonText: '全部删除',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  try {
+    const res = await clearSessions()
+    sessionId.value = null
+    messages.value = []
+    input.value = ''
+    streamingText.value = ''
+    await refreshSessions()
+    ElMessage.success(`已清空 ${res.data ?? count} 个历史会话`)
+  } catch {
+    ElMessage.error('清空失败，请稍后重试')
+  }
 }
 
 async function removeSession(id: number) {
@@ -424,8 +457,10 @@ async function loadNearby(latitude: number, longitude: number) {
       currentAttraction.value = first
     }
     maybeAutoGuide()
+    return nearby.value
   } catch {
     /* 静默失败，不打断对话 */
+    return []
   }
 }
 
@@ -458,7 +493,7 @@ function selectNearby(item: NearbyAttraction) {
 }
 
 function applyDemoSpot(name: string) {
-  const spot = DEMO_SPOTS.find((item) => item.name === name)
+  const spot = FAMOUS_SPOTS.find((item) => item.name === name)
   if (!spot) {
     return
   }
@@ -467,8 +502,36 @@ function applyDemoSpot(name: string) {
   lastQueryAt = 0
   lastQueryLat = spot.latitude
   lastQueryLng = spot.longitude
-  loadNearby(spot.latitude, spot.longitude)
-  ElMessage.success(`已切换到模拟位置：${spot.name}`)
+  ElMessage.success(`已定位到著名景点：${spot.name}`)
+  void applyFamousSpot(spot)
+}
+
+/** 加载著名景点周边景区，命中同名景区则自动开始语音讲解 */
+async function applyFamousSpot(spot: { name: string; keyword: string; latitude: number; longitude: number }) {
+  const list = await loadNearby(spot.latitude, spot.longitude)
+  // 匹配优先级：精确同名 → 名称含关键词（如"长隆"）→ 距离最近的景区
+  const match = list.find((item) => item.name === spot.name)
+    || list.find((item) => item.name.includes(spot.keyword))
+    || list[0]
+  if (match) {
+    selectNearby(match)
+  } else {
+    ElMessage.warning(`${spot.name}周边暂无景区数据`)
+  }
+}
+
+/** 主动重新获取一次定位（watchPosition 之外的一次性兜底） */
+function requestLocation() {
+  if (!support.geolocation) {
+    ElMessage.warning('当前浏览器不支持定位，可选取下方著名景点演示')
+    return
+  }
+  locating.value = true
+  navigator.geolocation.getCurrentPosition(onPosition, onPositionError, {
+    enableHighAccuracy: true,
+    timeout: 15000,
+    maximumAge: 5000
+  })
 }
 
 function speakMessage(text: string) {
@@ -631,7 +694,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .chat-page { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; height: calc(100vh - 112px); }
 .session-panel { background: var(--wenlv-card-bg); border-radius: var(--wenlv-radius, 8px); padding: 16px; display: flex; flex-direction: column; min-height: 0; }
-.new-btn { width: 100%; margin-bottom: 12px; }
+.new-btn { width: 100%; margin: 0 0 8px; }
+.clear-btn { width: 100%; margin: 0 0 12px; }
 .session-list { overflow-y: auto; flex: 1; }
 .session-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .session-item:hover { background: var(--wenlv-hover-bg); }

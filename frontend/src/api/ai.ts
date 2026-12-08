@@ -40,6 +40,11 @@ export function deleteSession(id: number) {
   return request.delete<unknown, ApiResult<void>>(`/ai/sessions/${id}`)
 }
 
+/** 一键清空当前用户全部历史会话，返回删除的会话数 */
+export function clearSessions() {
+  return request.delete<unknown, ApiResult<number>>('/ai/sessions')
+}
+
 export interface StreamCallbacks {
   onChunk: (chunk: string) => void
   onDone?: () => void
@@ -69,9 +74,12 @@ async function fetchAnswer(payload: { sessionId?: number | null; message: string
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
-    body: JSON.stringify({ sessionId: payload.sessionId ?? null, message: payload.message })
+    body: JSON.stringify({ sessionId: payload.sessionId ?? null, message: payload.message }),
+    // 生成完整行程可达 1~2 分钟；设上限防止请求无限挂起导致调用方永远收不到回调
+    signal: AbortSignal.timeout(180000)
   })
-  if (!res.ok) throw new Error('AI 服务异常')
+  if (res.status === 401) throw new Error('登录已过期，请刷新页面重新登录')
+  if (!res.ok) throw new Error(`AI 服务异常（HTTP ${res.status}）`)
   const body = await res.json()
   if (body.code !== 0) throw new Error(body.msg || 'AI 服务异常')
   return body.data?.answer || ''

@@ -39,7 +39,8 @@ llm:
   api-key: ""
   base-url: ""
   model: "deepseek-v4.1-flash-1017"
-  timeout-seconds: 60
+  # 行程规划等长输出场景生成耗时波动大（实测 20~90 秒），超时放宽到 180 秒
+  timeout-seconds: 180
 
 # 本地文件存储
 storage:

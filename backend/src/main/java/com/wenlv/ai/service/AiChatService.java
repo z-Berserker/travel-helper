@@ -143,6 +143,21 @@ public class AiChatService {
         sessionMapper.deleteById(sessionId);
     }
 
+    /** 一键清空当前用户全部会话（含消息），返回删除的会话数 */
+    public int deleteAllSessions(Long userId) {
+        java.util.List<AiSession> mine = sessionMapper.selectList(new LambdaQueryWrapper<AiSession>()
+                .eq(AiSession::getUserId, userId)
+                .select(AiSession::getId));
+        if (mine.isEmpty()) {
+            return 0;
+        }
+        java.util.List<Long> ids = mine.stream().map(AiSession::getId).collect(java.util.stream.Collectors.toList());
+        messageMapper.delete(new LambdaQueryWrapper<AiMessage>()
+                .in(AiMessage::getSessionId, ids));
+        sessionMapper.deleteBatchIds(ids);
+        return ids.size();
+    }
+
     private void checkText(String text) {
         if (!contentAuditService.isSafe(text)) {
             throw new BusinessException(400, "内容包含敏感词，请调整后再发送");

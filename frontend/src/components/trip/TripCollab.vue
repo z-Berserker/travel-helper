@@ -11,11 +11,15 @@
       </div>
       <div class="head-right">
         <el-button @click="reload">刷新</el-button>
-        <el-button type="primary" @click="emit('share')">🔗 分享邀请好友</el-button>
+        <el-button v-if="activeTab === 'collab'" type="primary" :loading="replanning" @click="replanTrip">✦ AI 重新规划</el-button>
+        <el-button v-if="activeTab === 'collab'" type="success" plain @click="activeTab = 'plan'">📋 规划成果</el-button>
+        <el-button v-else @click="activeTab = 'collab'">← 返回协作</el-button>
+        <el-button @click="emit('share')">🔗 分享邀请好友</el-button>
       </div>
     </div>
 
-    <div class="collab-grid">
+    <!-- 协作主页：协商内容（行程安排编辑 / 成员 / 共识 / 讨论）。成果类内容在「规划成果」子页 -->
+    <div v-if="activeTab === 'collab'" class="collab-grid">
       <!-- 左：行程项目 -->
       <div class="col-items">
         <div class="col-card">
@@ -47,18 +51,16 @@
                   </div>
                 </div>
               </div>
-              <select v-model="newItem.city" class="add-input small">
-                <option value="">城市（选填）</option>
-                <optgroup v-for="g in cityGroups" :key="g.province" :label="g.province">
-                  <option :value="g.province">{{ g.province }}（全省）</option>
-                  <option v-for="c in g.cities" :key="c" :value="c">{{ c }}</option>
-                </optgroup>
-              </select>
-              <div class="day-select">
-                <span class="day-label">第</span>
-                <input v-model.number="newItem.day" class="day-num" type="number" min="1" />
-                <span class="day-label">天</span>
-              </div>
+              <el-cascader
+                v-model="newItemCityPath"
+                :options="cityCascadeOptions"
+                :props="{ checkStrictly: true }"
+                placeholder="城市（选填）"
+                clearable
+                filterable
+                style="width: 160px"
+                @change="onNewItemCityChange"
+              />
             </div>
             <div class="add-actions">
               <button class="add-btn" :disabled="adding || !newItem.name.trim()" @click="doAddItem">
@@ -68,28 +70,25 @@
             </div>
           </div>
 
-          <!-- 按天分组 -->
-          <div v-if="!groupedItems.length" class="empty-hint">还没有行程安排，添加第一个吧~</div>
-          <div v-for="group in groupedItems" :key="group.day" class="day-group">
-            <div class="day-group-title">第{{ group.day }}天</div>
-            <div v-for="item in group.items" :key="item.id" class="item-row">
-              <div class="item-main">
-                <div class="item-name">{{ item.name }}</div>
-                <div class="item-meta">
-                  <span v-if="item.city">{{ item.city }}</span>
-                  <span v-if="item.proposedBy" class="proposer">由 {{ item.proposedBy }} 提议</span>
-                  <span class="cat-tag" v-if="item.category && item.category !== 'attraction'">{{ item.category }}</span>
-                </div>
+          <!-- 候选安排（扁平清单，不按天分组：天数归属由 AI 重规划时统一排版） -->
+          <div v-if="!flatItems.length" class="empty-hint">还没有候选安排，添加第一个吧~ 协商满意后由 AI 统一排版成行程</div>
+          <div v-for="(item, idx) in flatItems" :key="item.id" class="item-row">
+            <div class="item-main">
+              <div class="item-name">{{ idx + 1 }}. {{ item.name }}</div>
+              <div class="item-meta">
+                <span v-if="item.city">{{ item.city }}</span>
+                <span v-if="item.proposedBy" class="proposer">由 {{ item.proposedBy }} 提议</span>
+                <span class="cat-tag" v-if="item.category && item.category !== 'attraction'">{{ item.category }}</span>
               </div>
-              <div class="item-vote">
-                <button class="vote-btn up" :class="{ active: votedUp(item.id) }" @click="doVote(item.id, 'up')">
-                  👍 {{ stat(item.id).up }}
-                </button>
-                <button class="vote-btn down" :class="{ active: votedDown(item.id) }" @click="doVote(item.id, 'down')">
-                  👎 {{ stat(item.id).down }}
-                </button>
-                <button class="del-btn" title="删除" @click="doDeleteItem(item.id)">✕</button>
-              </div>
+            </div>
+            <div class="item-vote">
+              <button class="vote-btn up" :class="{ active: votedUp(item.id) }" @click="doVote(item.id, 'up')">
+                👍 {{ stat(item.id).up }}
+              </button>
+              <button class="vote-btn down" :class="{ active: votedDown(item.id) }" @click="doVote(item.id, 'down')">
+                👎 {{ stat(item.id).down }}
+              </button>
+              <button class="del-btn" title="删除" @click="doDeleteItem(item.id)">✕</button>
             </div>
           </div>
         </div>
@@ -163,18 +162,22 @@
       </div>
     </div>
 
-    <!-- AI 行程计划：保存线路时写入的 AI 原文（第一天该干嘛第二天该干嘛） -->
-    <div v-if="trip.planMarkdown" class="col-card">
-      <div class="col-title">📋 AI 行程计划（第一天该干嘛第二天该干嘛）</div>
-      <MarkdownView :text="trip.planMarkdown" compact />
-    </div>
-    <div v-else class="col-card">
-      <div class="col-title">📋 AI 行程计划</div>
-      <div class="empty-hint small">该线路未保存 AI 规划原文；可回到规划页重新 AI 规划后保存</div>
-    </div>
+    <!-- 规划成果子页：好友协作协商好后，点「📋 规划成果」进入，查看 AI 行程计划 / 行程地图 / 目的地实况 -->
+    <div v-else class="plan-page">
+      <div class="plan-page-tip">协商好了就在这里看成果：AI 行程计划、行程地图、目的地实况会随最新候选安排自动更新；要手动重排请回协作页点「✦ AI 重新规划」。</div>
 
-    <!-- 保存线路实况：行程地图 + 目的地人流/拥堵 -->
-    <div class="collab-live">
+      <!-- AI 行程计划：保存线路时写入的 AI 原文（第一天该干嘛第二天该干嘛） -->
+      <div v-if="trip.planMarkdown" class="col-card">
+        <div class="col-title">📋 AI 行程计划（第一天该干嘛第二天该干嘛）</div>
+        <MarkdownView :text="trip.planMarkdown" compact />
+      </div>
+      <div v-else class="col-card">
+        <div class="col-title">📋 AI 行程计划</div>
+        <div class="empty-hint small">还没有 AI 规划原文：回协作页点「✦ AI 重新规划」即可按当前候选安排生成</div>
+      </div>
+
+      <!-- 保存线路实况：行程地图 + 目的地人流/拥堵 -->
+      <div class="collab-live">
       <div class="col-card">
         <div class="col-title map-title">
           🗺️ 行程地图
@@ -209,18 +212,28 @@
         </div>
       </div>
       <div class="col-card">
-        <div class="col-title">🌤️ 实时天气 & 拥堵</div>
-        <div v-if="weatherInfo" class="weather-box">
-          <div class="wx-main">
-            <span class="wx-temp">{{ weatherInfo.temperature || '-' }}°C</span>
-            <span class="wx-desc">{{ weatherInfo.weather || '-' }}</span>
+        <div class="col-title">🌤️ 实时天气 & 拥堵
+          <select v-if="cityAttractions.length" v-model="crowdId" class="crowd-select">
+            <option v-for="a in cityAttractions" :key="a.id" :value="a.id">{{ a.name }}</option>
+          </select>
+        </div>
+        <div class="weather-box">
+          <div class="wx-main" v-if="cityFirst">
+            <span class="wx-temp">{{ cityFirst.dayTemp }}/{{ cityFirst.nightTemp }}°C</span>
+            <span class="wx-desc">{{ weatherIcon(cityFirst.dayWeather) }} {{ cityFirst.dayWeather }}转{{ cityFirst.nightWeather }}</span>
           </div>
-          <div class="wx-crowd" v-if="weatherInfo.capacity">
+          <div class="wx-main" v-else>
+            <span class="wx-temp">--</span>
+            <span class="wx-desc">暂无天气数据</span>
+          </div>
+          <div class="wx-crowd" v-if="weatherInfo?.capacity">
             当前 {{ weatherInfo.count }}/{{ weatherInfo.capacity }} 人 · 容量利用 {{ weatherInfo.utilization }}%
           </div>
-          <div class="wx-tip" v-if="crowdIdNum">数据来源：{{ (cityAttractions.find(a => a.id === crowdIdNum) || {}).name || '目的地景区' }}</div>
+          <div class="wx-crowd muted-line">目的地景区暂无人流实况（仅覆盖已录入景区）</div>
+          <div class="wx-tip" v-if="cityWeather?.city">天气来源：{{ cityWeather.city }} · 高德天气（{{ cityWeather.reportTime }} 更新）</div>
+          <div class="wx-tip" v-else-if="crowdIdNum">数据来源：{{ (cityAttractions.find(a => a.id === crowdIdNum) || {}).name || '目的地景区' }}</div>
         </div>
-        <div v-else class="empty-hint small">暂无实时天气/人流数据</div>
+      </div>
       </div>
     </div>
 
@@ -255,6 +268,7 @@ import { buildCtripUrl } from '@/utils/ctrip'
 import { getCurrentCrowd } from '@/api/crowd'
 import { pageAttractions, type Attraction } from '@/api/attraction'
 import { chatStream } from '@/api/ai'
+import { getWeather, weatherIcon, type WeatherForecast } from '@/api/weather'
 import MarkdownView from '@/components/common/MarkdownView.vue'
 import { FULL_REGIONS, ALL_PLACE_NAMES, ALL_PROVINCES } from '@/utils/regions-full'
 import { parsePlanMapPoints } from '@/utils/plan-points'
@@ -289,7 +303,7 @@ const aiSending = ref(false)
 const aiBox = ref<HTMLElement>()
 const adding = ref(false)
 
-const newItem = ref<{ name: string; city: string; day: number }>({ name: '', city: '', day: 1 })
+const newItem = ref<{ name: string; city: string; day: number }>({ name: '', city: '', day: 0 })
 
 // ---- 保存线路实况：行程地图 + 目的地人流/拥堵 ----
 /** 地图天数切换：0=总览（全部安排），N=只看第 N 天 */
@@ -319,7 +333,9 @@ const tripRoutePlaces = computed<RoutePlace[]>(() => {
     const days = mapDay.value > 0 ? [mapDay.value] : keys
     for (const d of days) {
       for (const name of planPoints.value[d] || []) {
-        push(name, props.trip.city || undefined, mapDay.value > 0 ? 8 : 12)
+        // 城市上下文按地点匹配协作条目（好友跨城提议的条目带自己的城市），
+        // 避免「长隆欢乐世界(广州)」用行程城市做地理编码而飘错位置
+        push(name, placeCity(name), mapDay.value > 0 ? 8 : 12)
         if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
       }
       if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
@@ -369,6 +385,21 @@ function bookHotel(h: Hotel) {
 
 /** 目的地实时天气/人流摘要（来自景区实时人流接口，随所选景区刷新） */
 const weatherInfo = ref<{ temperature?: number; weather?: string; utilization?: number; count?: number; capacity?: number } | null>(null)
+
+// ---- 城市级天气（高德，不依赖景区库；行程城市无收录景区时天气仍可用） ----
+const cityWeather = ref<WeatherForecast | null>(null)
+const cityFirst = computed(() => cityWeather.value?.forecasts?.[0] || null)
+
+async function loadCityWeather() {
+  const city = props.trip.city || ''
+  if (!city) { cityWeather.value = null; return }
+  try {
+    const res = await getWeather(city)
+    cityWeather.value = res.data || null
+  } catch { cityWeather.value = null }
+}
+
+watch(() => props.trip.city, () => { void loadCityWeather() }, { immediate: true })
 watch(crowdIdNum, async (id) => {
   if (!id) return
   try {
@@ -378,13 +409,31 @@ watch(crowdIdNum, async (id) => {
 }, { immediate: true })
 
 // ---- 城市下拉选项：全国省份-城市静态数据集（省份可选“全省”） ----
-const cityGroups = FULL_REGIONS
+/** 城市级联：['山西'] = 全省；['山西','太原'] = 太原市（与全国省-市数据集一致） */
+const cityCascadeOptions = FULL_REGIONS.map(g => ({
+  value: g.province,
+  label: g.province,
+  children: g.cities.length ? g.cities.map(c => ({ value: c, label: c })) : undefined
+}))
+const newItemCityPath = ref<string[]>([])
+
+function onNewItemCityChange(v: string[] | null) {
+  const path = v || []
+  newItem.value.city = path.length ? path[path.length - 1] : ''
+}
+
+/** 名称联想选中城市后，同步级联回显路径 */
+function syncCityPath(city: string) {
+  if (!city) { newItemCityPath.value = []; return }
+  const g = FULL_REGIONS.find(gr => gr.cities.includes(city))
+  newItemCityPath.value = g ? (g.cities.length ? [g.province, city] : [g.province]) : []
+}
 const cityNames = ALL_PLACE_NAMES
 const cityNameSet = new Set(cityNames)
 
-// ---- 地点输入下拉补齐（城市前缀 + 景点关键字搜索） ----
+// ---- 地点输入下拉补齐（城市前缀 + 景点关键字搜索，与景区管理同源同量） ----
 const nameSuggOpen = ref(false)
-const nameSuggs = ref<{ label: string; sub?: string }[]>([])
+const nameSuggs = ref<{ label: string; sub?: string; city?: string }[]>([])
 let nameSuggTimer: ReturnType<typeof setTimeout> | undefined
 
 watch(() => newItem.value.name, (kw) => {
@@ -392,26 +441,227 @@ watch(() => newItem.value.name, (kw) => {
   nameSuggTimer = setTimeout(async () => {
     const k = (kw || '').trim()
     if (!k) { nameSuggs.value = []; return }
-    const cityHits = ALL_PLACE_NAMES.filter((c) => c.includes(k)).slice(0, 3).map((c) => ({ label: c, sub: ALL_PROVINCES.includes(c) ? '省份' : '城市' }))
+    const cityHits = ALL_PLACE_NAMES.filter((c) => c.includes(k)).slice(0, 3).map((c) => ({ label: c, sub: ALL_PROVINCES.includes(c) ? '省份' : '城市', city: ALL_PROVINCES.includes(c) ? undefined : c }))
     try {
-      const res = await pageAttractions({ page: 1, size: 6, keyword: k })
-      const ats = (res.data?.records || []).map((a) => ({ label: a.name, sub: a.city }))
-      nameSuggs.value = [...cityHits, ...ats].slice(0, 8)
+      // 每页 10 条与景区管理一致；副文案展示 城市·等级·票价，选中自动带出城市
+      const res = await pageAttractions({ page: 1, size: 10, keyword: k })
+      const ats = (res.data?.records || []).map((a) => ({
+        label: a.name,
+        sub: [a.city, a.level, a.ticketPrice != null ? `¥${a.ticketPrice}` : ''].filter(Boolean).join(' · '),
+        city: a.city
+      }))
+      nameSuggs.value = [...cityHits, ...ats].slice(0, 12)
     } catch {
       nameSuggs.value = cityHits
     }
   }, 250)
 })
 
-function pickNameSugg(s: { label: string; sub?: string }) {
+function pickNameSugg(s: { label: string; sub?: string; city?: string }) {
   newItem.value.name = s.label
   // 选中景点时自动带上其所属城市；选城市则直接填入城市下拉
   if (s.sub === '城市') newItem.value.city = s.label
-  else if (s.sub && cityNameSet.has(s.sub)) newItem.value.city = s.sub
+  else if (s.city && cityNameSet.has(s.city)) newItem.value.city = s.city
+  syncCityPath(newItem.value.city)
   nameSuggOpen.value = false
 }
 function blurNameSugg() {
   setTimeout(() => { nameSuggOpen.value = false }, 150)
+}
+
+/** ==================== AI 重新规划（把所有成员添加的候选安排交给 AI 重新编排） ==================== */
+const replanning = ref(false)
+
+/** 页内视图：collab=协作协商主页；plan=规划成果子页（AI 计划 / 行程地图 / 目的地实况） */
+const activeTab = ref<'collab' | 'plan'>('collab')
+
+/** 把全部候选安排整理成带序号的清单文本（未分配天数，AI 重排时统一排版） */
+function buildItemsDigest(): string {
+  return flatItems.value
+    .map((it, i) => `${i + 1}. ${it.name}${it.city ? `（${it.city}）` : ''}${it.proposedBy ? ` — ${it.proposedBy}提议` : ''}`)
+    .join('\n')
+}
+
+/** 目标天数：优先从行程标题提取「N日/天」，默认 5 天 */
+const replanDays = computed(() => {
+  const m = String(props.trip.title || '').match(/(\d+)\s*[日天]/)
+  return m ? Math.max(1, Number(m[1])) : 5
+})
+
+function buildReplanPrompt(extraHint?: string): string {
+  const digest = buildItemsDigest()
+  return `请根据以下协作行程的候选安排清单，重新设计一份 ${replanDays.value} 天行程（目的地：${props.trip.city || '见清单'}；行程主题：${props.trip.title}）。
+
+【现有候选安排（全部成员共同添加，尚未分配天数——天数归属与先后顺序由你统一排版）】
+${digest}
+
+【重规划要求（强制，按优先级排序）】
+1.【最高优先级】清单中的每一条都必须出现在新行程里：既要在「二、分日时间轴」对应天的表格中**逐字出现条目名**，也要写进当天「## 地图点」的地点列表——漏掉任何一条即为不合格输出。若某条目与主线地理跨度很大（如跨省远端景点），也必须为它安排专门的天数或半天，并在表格中注明高铁/航班等大交通方式，**严禁丢弃、省略或写成"可选"**。
+2. 可以根据地理顺路原则调整条目所属天数与先后顺序（此优先级低于上一条）；条目不足或天数富余时，可补充同区域的合理景点凑满 ${replanDays.value} 天。
+
+【地理路线约束（最重要）】
+- 行程按地理顺路编排：前段安排抵达城市与近郊；中间各天在同一城市或地理顺路的城市游玩，同一天内的地点必须彼此相近，不要跨城折返；已游玩过的地点不要在后续天重复出现；最后一天以返程城市（车站/机场附近）收尾，只安排返程前的轻松活动。
+- 每天的城市归属要合理：当天表格里的安排必须都在同一天可达的范围内。
+- 「地图点」的第N天地点必须与第N天实际活动的城市一致；返程交通（如动车/高铁车次、出发城市的车站名）只写在时间轴表格里，严禁混入地图点——地图上不允许出现一个不在当天活动城市里的车站名。
+
+【输出结构（必须用 Markdown）】
+## 一、整体行程总览
+用短横线列表，每天一行：- 第1天｜主题（≤12字）
+## 二、分日时间轴（每天用「第X天：主题」开头）
+每一天用 Markdown 表格，表头固定：| 时间 | 安排 | 亮点 / 拍照 | 避坑 / 贴士 |
+每天表格下方补一行「🍜 必吃：…（人均）」，再补一行「🏨 住宿：…（参考 xx 元/晚）」，住宿选在当天游玩的城市。
+## 三、美食清单
+## 四、拍照 & 避坑合集
+## 五、预算与出行贴士
+用表格列出门票/餐饮/交通/住宿/合计（元/人，区间，注明"参考"）。
+## 地图点
+按天列出当天要去的地点（只写具体景点/街区/车站名，中文逗号分隔，每天 3–5 个）：
+第1天：地点A，地点B，地点C
+第2天：…
+
+【输出前自查】逐条核对候选清单：每个条目名都要在「分日时间轴」和「地图点」中找到，缺少任何一条就补上再输出。
+${extraHint || ''}
+【务必精简】每天时间轴表格最多 4 行、每格不超过 20 字；严格只规划 ${replanDays.value} 天；每天以「第X天」开头；价格注明"参考"，不确定写"以官方为准"。`
+}
+
+/** 地图点名称 → 所属城市：优先按名称模糊匹配协作条目（好友跨城提议的条目带自己的城市） */
+function placeCity(name: string): string | undefined {
+  const n = (name || '').trim()
+  if (!n) return undefined
+  const core = (s: string) => (s || '').replace(/（[^）]*）|\([^)]*\)/g, '').trim()
+  const hit = items.value.find(it => {
+    const a = core(it.name)
+    if (!a) return false
+    return a === n || a.includes(n) || n.includes(a)
+  })
+  return hit?.city || props.trip.city || undefined
+}
+
+/** 覆盖校验：找出未出现在生成文本里的候选条目。
+ *  匹配规则：去括号核心名或其去"旅游区/景区/度假村"后缀的短名，任一出现即视为已覆盖
+ *  （AI 常把"北极村旅游区"简写为"北极村"，避免误判缺失导致无意义重试）。 */
+function findMissingItems(text: string): string[] {
+  if (!text) return []
+  return items.value
+    .map(it => ({ name: it.name || '', city: it.city }))
+    .filter(({ name }) => {
+      const core = name.replace(/（[^）]*）|\([^)]*\)/g, '').replace(/^(飞|到|去|逛|玩|高铁|回)+/, '').trim()
+      if (!core || core.length < 2) return false
+      const shortCore = core.replace(/(旅游区|景区|度假村|风景区|度假区)$/, '').trim()
+      const hit = text.includes(core) || (shortCore.length >= 3 && text.includes(shortCore))
+      return !hit
+    })
+    .map(({ name, city }) => `${name}${city ? `（${city}）` : ''}`)
+}
+
+/** 生成一次重规划文本（Promise 化；失败 reject 带原因，绝不静默吞掉） */
+function generatePlan(extraHint?: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let fullText = ''
+    chatStream({ message: buildReplanPrompt(extraHint) }, {
+      onChunk: (chunk) => { fullText += chunk },
+      onDone: () => resolve(fullText),
+      onError: (e) => reject(e instanceof Error ? e : new Error('AI 生成失败'))
+    })
+  })
+}
+
+/** 生成并保存重规划（silent=true 时不弹确认、成功只轻提示；供自动重规划复用）。
+ *  生成后做条目覆盖校验，有遗漏最多重试 2 次（点名缺失条目）；最终仍缺失时自动追加
+ *  「补充安排」段写入成果，保证每条候选都可见。失败必提示原因。 */
+async function replanNow(silent: boolean) {
+  replanning.value = true
+  try {
+    let text = ''
+    let missing: string[] = []
+    try {
+      text = await generatePlan()
+      missing = findMissingItems(text)
+      for (let attempt = 1; attempt <= 2 && text && missing.length; attempt++) {
+        // 覆盖校验未通过 → 明确告知 AI 遗漏了哪些条目，重试（最多 2 次）
+        text = await generatePlan(`\n\n【重要修正（第${attempt}次）：上一次输出仍然遗漏了以下候选条目，本次必须把它们的原样名称写入对应天的「分日时间轴」表格和「地图点」——为远端条目安排专门天数并注明大交通，一条都不能少：${missing.join('；')}】`)
+        missing = findMissingItems(text)
+      }
+    } catch (e) {
+      // 生成失败：无论手动还是自动触发都必须让用户知道原因
+      const msg = e instanceof Error ? e.message : 'AI 生成失败'
+      ElMessage.error(`AI 重新规划未完成：${msg}`)
+      return
+    }
+    if (!text) {
+      ElMessage.warning('AI 重新规划未生成结果，请重试')
+      return
+    }
+    // 最终兜底：重试后仍有遗漏 → 追加「补充安排」段，保证这些候选也出现在成果里
+    if (missing.length) {
+      text += `\n\n## 补充安排（AI 暂未编排进主线的候选）\n${missing.map(m => `- ${m} —— 与主线地理跨度较大，建议单独安排天数并补足大交通`).join('\n')}\n`
+    }
+    try {
+      await updateTrip(props.trip.id, { planMarkdown: text })
+    } catch (e) {
+      const status = (e as { response?: { status?: number } })?.response?.status
+      ElMessage.error(status === 401 ? '登录已过期，规划结果未能保存——请刷新页面重新登录后重试' : '规划结果已生成但保存失败，请稍后重试')
+      return
+    }
+    await reload()
+    if (missing.length) {
+      const tip = `${missing.length} 条候选以「补充安排」形式列入成果末尾：${missing.join('、')}`
+      if (silent) ElMessage.info(`行程已重新规划，${tip}`)
+      else ElMessage.warning(`行程已重新规划，AI 两次生成仍未编排 ${tip}`)
+    } else {
+      ElMessage[silent ? 'info' : 'success'](
+        silent ? '行程已按最新提议自动重新规划，地图与时间轴已同步' : 'AI 已重新规划行程，地图与时间轴已同步更新'
+      )
+    }
+  } finally {
+    replanning.value = false
+  }
+}
+
+/** 手动入口：确认后重新规划 */
+async function replanTrip() {
+  if (!items.value.length) {
+    ElMessage.warning('还没有候选安排，先添加景点再重新规划')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将把当前 ${items.value.length} 条候选安排（含各成员添加的景点）交给 AI 重新编排成 ${replanDays.value} 天行程，并覆盖现有 AI 规划原文。确定继续？`,
+      'AI 重新规划',
+      { type: 'warning', confirmButtonText: '开始重新规划', cancelButtonText: '取消' }
+    )
+  } catch { return }
+  await replanNow(false)
+}
+
+/** ==================== 提议后自动重规划（防抖 + 单飞；生成期间又有新提议则排队补跑） ==================== */
+let autoReplanTimer: number | undefined
+let autoReplanRunning = false
+let autoReplanDirty = false
+/** 首次加载完成标志：WS 首次同步不算"新增提议" */
+let itemsLoadedOnce = false
+
+function scheduleAutoReplan() {
+  autoReplanDirty = true
+  if (autoReplanRunning) return // 正在生成；finally 里看 dirty 决定补跑
+  if (autoReplanTimer != null) clearTimeout(autoReplanTimer)
+  // 3 秒防抖：好友连续快速添加多条时合并为一次重规划
+  autoReplanTimer = window.setTimeout(() => { void runAutoReplan() }, 3000)
+}
+
+async function runAutoReplan() {
+  if (autoReplanRunning) return
+  if (!items.value.length) { autoReplanDirty = false; return }
+  autoReplanRunning = true
+  autoReplanDirty = false
+  try {
+    await replanNow(true)
+  } finally {
+    autoReplanRunning = false
+    if (autoReplanDirty) {
+      autoReplanTimer = window.setTimeout(() => { void runAutoReplan() }, 2000)
+    }
+  }
 }
 
 /** 补填/修改出发日期（提醒功能依赖）；首次补填会自动生成出发前 1 天的提醒 */
@@ -436,7 +686,7 @@ let mapLoaded = false
 async function loadMapAttractions() {
   if (mapLoaded) return
   try {
-    const res = await pageAttractions({ page: 1, size: 30 })
+    const res = await pageAttractions({ page: 1, size: 50 })
     const records = res.data?.records || []
     const m: Record<string, Attraction> = {}
     records.forEach((a) => { if (a.name) m[a.name] = a })
@@ -468,7 +718,7 @@ function onPickSpot(p: PhotoMarker) {
 
 /** 卡片“添加到行程” → 一步添加为当前天数的候选安排 */
 async function addSpotToTrip(p: PhotoMarker) {
-  const day = newItem.value.day || 1
+  const day = 0 // 候选安排不预先归属天数，由 AI 重规划统一排版
   try {
     await addItem(props.trip.id, {
       name: p.name,
@@ -478,10 +728,11 @@ async function addSpotToTrip(p: PhotoMarker) {
       category: 'attraction',
       proposedBy: props.userName
     })
-    ElMessage.success(`已添加「${p.name}」到第${day}天`)
+    ElMessage.success(`已添加「${p.name}」到候选清单`)
     cultureVisible.value = false
     mapVisible.value = false
     await reload()
+    scheduleAutoReplan()
   } catch { /* 拦截器已提示 */ }
 }
 
@@ -490,31 +741,22 @@ const pickerCityList = computed(() => cityNames)
 
 /** 点击城市名 → 直接把该城市作为候选安排加入对应天数 */
 async function onPickCity(name: string) {
-  const day = newItem.value.day || 1
   try {
     await addItem(props.trip.id, {
       name,
       city: name,
-      day,
+      day: 0,
       orderSeq: 0,
       proposedBy: props.userName
     })
-    ElMessage.success(`已添加城市「${name}」到第${day}天`)
+    ElMessage.success(`已添加城市「${name}」到候选清单`)
     await reload()
+    scheduleAutoReplan()
   } catch { /* 拦截器已提示 */ }
 }
 
-const groupedItems = computed(() => {
-  const map = new Map<number, TripItem[]>()
-  for (const it of items.value) {
-    const d = it.day || 1
-    if (!map.has(d)) map.set(d, [])
-    map.get(d)!.push(it)
-  }
-  return Array.from(map.entries())
-    .sort((a, b) => a[0] - b[0])
-    .map(([day, its]) => ({ day, items: its.sort((x, y) => (x.orderSeq || 0) - (y.orderSeq || 0)) }))
-})
+/** 候选安排扁平清单（不按天分组：天数归属由 AI 重规划时统一排版），按提议先后排序 */
+const flatItems = computed(() => [...items.value].sort((a, b) => (a.id || 0) - (b.id || 0)))
 
 function stat(itemId: number): VoteStat {
   return voteStats.value[itemId] || { up: 0, down: 0, voters: [] }
@@ -562,6 +804,20 @@ async function loadChat() {
 
 async function reload() {
   await Promise.all([loadDetail(), loadConsensus(), loadChat()])
+  checkPlanCoversItems()
+}
+
+/** 校验现有 AI 原文是否覆盖全部候选条目；不覆盖（如新行程/好友提议后未重排）则自动补一次重规划 */
+let planCheckedForTrip = 0
+
+function checkPlanCoversItems() {
+  if (planCheckedForTrip === props.trip.id) return
+  planCheckedForTrip = props.trip.id
+  if (!items.value.length) return
+  const missing = findMissingItems(props.trip.planMarkdown || '')
+  if (missing.length) {
+    scheduleAutoReplan()
+  }
 }
 
 // ---- 真实时同步：WebSocket 推送 + 低频轮询兜底 ----
@@ -584,8 +840,17 @@ async function refreshSilently() {
       getConsensus(props.trip.id),
       getChatHistory(props.trip.id)
     ])
+    const prevItemIds = new Set(items.value.map(i => i.id))
     members.value = d.data.members || []
     items.value = d.data.items || []
+    // 有新条目（其他成员实时提议）→ 触发防抖自动重规划。
+    // 首次加载跳过（items 从空变满属正常初始化，不能当成"新增提议"）；
+    // 重规划本身不新增条目，也不会误触发。
+    if (itemsLoadedOnce && (items.value.length !== prevItemIds.size || items.value.some(i => !prevItemIds.has(i.id)))) {
+      scheduleAutoReplan()
+    }
+    itemsLoadedOnce = true
+    checkPlanCoversItems()
     voteStats.value = normalizeStats(d.data.voteStats || {})
     consensus.value = c.data || []
     const incoming = h.data || []
@@ -644,17 +909,19 @@ async function doAddItem() {
   if (!newItem.value.name.trim()) return
   adding.value = true
   try {
-    // proposedBy 由后端取当前登录用户，前端不传
+    // proposedBy 由后端取当前登录用户，前端不传；day=0 表示未分配天数，由 AI 重规划统一排版
     await addItem(props.trip.id, {
       name: newItem.value.name.trim(),
       city: newItem.value.city.trim() || undefined,
-      day: newItem.value.day || 1,
+      day: 0,
       orderSeq: 0,
       category: 'attraction'
     })
-    newItem.value = { name: '', city: '', day: newItem.value.day }
+    newItem.value = { name: '', city: '', day: 0 }
+    syncCityPath('')
     ElMessage.success('已添加')
     await reload()
+    scheduleAutoReplan()
   } catch { /* 拦截器已提示 */ } finally { adding.value = false }
 }
 
@@ -761,6 +1028,10 @@ onDeactivated(stopPolling)
 @keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 
 .collab-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
+
+/* 规划成果子页（AI 计划 / 行程地图 / 目的地实况） */
+.plan-page { display: flex; flex-direction: column; gap: 16px; }
+.plan-page-tip { background: var(--wenlv-soft-bg, #f0f5f3); border: 1px dashed #bfd8cf; color: #5c7a6f; border-radius: 8px; padding: 10px 14px; font-size: 13px; }
 .col-items, .col-side { display: flex; flex-direction: column; gap: 18px; }
 .col-card { background: var(--wenlv-card-bg); border-radius: 12px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
 .col-title { font-size: 15px; font-weight: 600; color: var(--wenlv-text); margin-bottom: 14px; }
@@ -815,6 +1086,7 @@ onDeactivated(stopPolling)
 .wx-temp { font-size: 26px; font-weight: 700; color: var(--wenlv-text); }
 .wx-desc { font-size: 14px; color: var(--wenlv-muted); }
 .wx-crowd { margin-top: 8px; font-size: 12.5px; color: var(--wenlv-muted); }
+.muted-line { opacity: 0.75; }
 .wx-tip { margin-top: 6px; font-size: 11.5px; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .map-pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
@@ -825,8 +1097,9 @@ onDeactivated(stopPolling)
 
 /* 项目列表 */
 .day-group { margin-bottom: 16px; }
-.day-group-title { font-size: 13px; font-weight: 600; color: var(--wenlv-primary); padding: 6px 0; border-bottom: 1px solid #f0f0f0; margin-bottom: 8px; }
-.item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #fafbfc; margin-bottom: 8px; }
+.day-group-title { font-size: 13px; font-weight: 600; color: var(--wenlv-primary); padding: 6px 0; border-bottom: 1px solid var(--wenlv-border-weak); margin-bottom: 8px; }
+/* 条目底色必须跟随主题：深色主题（暗夜星空/复古像素等）下 text 为浅色，写死浅底会导致白字白底不可读 */
+.item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--wenlv-soft-bg); margin-bottom: 8px; }
 .item-row:hover { background: var(--wenlv-primary-soft); }
 .item-main { flex: 1; min-width: 0; }
 .item-name { font-size: 14px; font-weight: 500; color: var(--wenlv-text); }
@@ -835,8 +1108,8 @@ onDeactivated(stopPolling)
 .cat-tag { background: var(--wenlv-primary-soft); color: var(--wenlv-primary); border-radius: 4px; padding: 0 6px; }
 .item-vote { display: flex; align-items: center; gap: 6px; }
 .vote-btn { border: 1px solid var(--wenlv-border); background: var(--wenlv-card-bg); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; color: var(--wenlv-muted); }
-.vote-btn.up.active { border-color: #52c41a; background: #eafbe7; color: #389e0d; }
-.vote-btn.down.active { border-color: #f56c6c; background: #fdecea; color: #d93026; }
+.vote-btn.up.active { border-color: #52c41a; background: rgba(82, 196, 38, 0.15); color: #52c41a; }
+.vote-btn.down.active { border-color: #f56c6c; background: rgba(245, 108, 108, 0.15); color: #f56c6c; }
 .vote-btn:hover { border-color: var(--wenlv-primary); }
 .del-btn { border: none; background: transparent; color: #c0c4cc; cursor: pointer; font-size: 14px; }
 .del-btn:hover { color: #f56c6c; }
@@ -853,7 +1126,7 @@ onDeactivated(stopPolling)
 .role-badge { background: rgba(40, 125, 250, 0.12); color: var(--wenlv-primary); border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; margin-left: 4px; }
 
 /* 共识 */
-.consensus-item { font-size: 13px; color: var(--wenlv-muted); padding: 6px 10px; background: #fffbe6; border-radius: 6px; margin-bottom: 6px; border-left: 3px solid #faad14; }
+.consensus-item { font-size: 13px; color: var(--wenlv-muted); padding: 6px 10px; background: rgba(250, 173, 20, 0.12); border-radius: 6px; margin-bottom: 6px; border-left: 3px solid #faad14; }
 
 /* 聊天 */
 .chat-card { display: flex; flex-direction: column; }

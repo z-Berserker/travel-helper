@@ -23,34 +23,16 @@
           <div class="kw-sugg"><span class="kw-name">{{ item.value }}</span><span v-if="item.sub" class="kw-sub">{{ item.sub }}</span></div>
         </template>
       </el-autocomplete>
-      <el-select
-        v-model="query.province"
-        placeholder="选择省份"
+      <el-cascader
+        v-model="regionPath"
+        :options="regionOptions"
+        :props="{ checkStrictly: true }"
+        placeholder="选择省份 / 城市"
         clearable
-        style="width: 150px"
-        @change="onProvinceChange"
-      >
-        <el-option
-          v-for="r in regions"
-          :key="r.province"
-          :label="r.province"
-          :value="r.province"
-        />
-      </el-select>
-      <el-select
-        v-model="query.city"
-        placeholder="选择城市"
-        clearable
-        style="width: 140px"
-        :disabled="!query.province"
-      >
-        <el-option
-          v-for="c in cityOptions"
-          :key="c"
-          :label="c"
-          :value="c"
-        />
-      </el-select>
+        filterable
+        style="width: 200px"
+        @change="onRegionChange"
+      />
       <el-select v-model="query.category" placeholder="分类" clearable style="width: 130px">
         <el-option label="自然" value="自然" />
         <el-option label="人文" value="人文" />
@@ -203,6 +185,7 @@ import {
   type Region
 } from '@/api/attraction'
 import { uploadFile } from '@/api/upload'
+import { FULL_REGIONS } from '@/utils/regions-full'
 
 interface AttractionForm {
   id?: number
@@ -227,6 +210,24 @@ const editing = ref(false)
 const records = ref<Attraction[]>([])
 const total = ref(0)
 const regions = ref<Region[]>([])
+
+/** 级联选中值：['广东'] = 全省；['广东','珠海'] = 城市；[] = 不筛选 */
+const regionPath = ref<string[]>([])
+
+/** 级联选项：与全国省-市静态数据集一致（省份一级可直接选全省） */
+const regionOptions = FULL_REGIONS.map(g => ({
+  value: g.province,
+  label: g.province,
+  children: g.cities.length ? g.cities.map(c => ({ value: c, label: c })) : undefined
+}))
+
+function onRegionChange(v: string[] | null) {
+  const path = v || []
+  query.province = path.length >= 1 ? path[0] : ''
+  query.city = path.length >= 2 ? path[1] : ''
+  query.page = 1
+  search()
+}
 
 const query = reactive({
   page: 1,
@@ -328,10 +329,6 @@ function reset() {
   query.sortOrder = 'desc'
   query.page = 1
   load()
-}
-
-function onProvinceChange() {
-  query.city = ''
 }
 
 async function loadRegions() {

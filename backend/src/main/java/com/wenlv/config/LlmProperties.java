@@ -13,7 +13,8 @@ public class LlmProperties {
     private String apiKey = "";
     private String baseUrl = "";
     private String model = "deepseek-v4.1-flash-1017";
-    private int timeoutSeconds = 60;
+    // 行程规划等长输出场景生成耗时波动大（实测 20~90 秒），默认超时放宽到 180 秒
+    private int timeoutSeconds = 180;
 
     /**
      * 是否已完成最小可用配置。

@@ -60,34 +60,49 @@ public class LlmClient {
         body.put("model", properties.getModel());
         body.put("messages", messages);
         body.put("stream", false);
-        try {
-            String json = objectMapper.writeValueAsString(body);
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(resolveEndpoint()))
-                    .timeout(Duration.ofSeconds(properties.getTimeoutSeconds()))
-                    .header("Content-Type", "application/json; charset=utf-8")
-                    .header("Authorization", "Bearer " + properties.getApiKey())
-                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
-                    .build();
-            HttpResponse<String> response = httpClient.send(request,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() / 100 != 2) {
-                log.error("LLM 调用失败，HTTP {}，响应 {}", response.statusCode(), response.body());
-                throw new BusinessException(500, "AI 服务调用失败：HTTP " + response.statusCode());
+        // 行程规划等长输出场景生成耗时波动大（实测 20~90 秒），超时类失败自动重试一次
+        Exception lastError = null;
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                return doChat(body);
+            } catch (BusinessException e) {
+                // 上游明确拒绝（HTTP 非 2xx）重试意义不大，直接抛出
+                throw e;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new BusinessException(500, "AI 服务调用被中断");
+            } catch (Exception e) {
+                lastError = e;
+                log.warn("LLM 调用第 {} 次尝试失败（{}），{}", attempt, e.getClass().getSimpleName(),
+                        attempt < 2 ? "自动重试一次" : "已达最大重试次数");
             }
-            JsonNode root = objectMapper.readTree(response.body());
-            String content = root.path("choices").path(0).path("message").path("content").asText("");
-            int tokens = root.path("usage").path("total_tokens").asInt(0);
-            return new LlmResult(content, tokens);
-        } catch (BusinessException e) {
-            throw e;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new BusinessException(500, "AI 服务调用被中断");
-        } catch (Exception e) {
-            log.error("LLM 调用异常", e);
-            throw new BusinessException(500, "AI 服务调用失败，请检查模型配置");
         }
+        if (lastError instanceof java.net.http.HttpTimeoutException) {
+            throw new BusinessException(500, "AI 生成超时（超过 " + properties.getTimeoutSeconds() + " 秒），请重试");
+        }
+        log.error("LLM 调用异常", lastError);
+        throw new BusinessException(500, "AI 服务调用失败，请检查模型配置");
+    }
+
+    private LlmResult doChat(Map<String, Object> body) throws Exception {
+        String json = objectMapper.writeValueAsString(body);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(resolveEndpoint()))
+                .timeout(Duration.ofSeconds(properties.getTimeoutSeconds()))
+                .header("Content-Type", "application/json; charset=utf-8")
+                .header("Authorization", "Bearer " + properties.getApiKey())
+                .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> response = httpClient.send(request,
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() / 100 != 2) {
+            log.error("LLM 调用失败，HTTP {}，响应 {}", response.statusCode(), response.body());
+            throw new BusinessException(500, "AI 服务调用失败：HTTP " + response.statusCode());
+        }
+        JsonNode root = objectMapper.readTree(response.body());
+        String content = root.path("choices").path(0).path("message").path("content").asText("");
+        int tokens = root.path("usage").path("total_tokens").asInt(0);
+        return new LlmResult(content, tokens);
     }
 
     public void streamChat(List<LlmMessage> messages, Consumer<String> onChunk) {

@@ -120,6 +120,12 @@ public class AiChatController {
         return Result.ok();
     }
 
+    /** 一键清空当前登录用户的全部历史会话 */
+    @DeleteMapping("/sessions")
+    public Result<Integer> clearSessions(@AuthenticationPrincipal User user) {
+        return Result.ok(aiChatService.deleteAllSessions(user.getId()));
+    }
+
     @PreDestroy
     public void shutdown() {
         executor.shutdownNow();

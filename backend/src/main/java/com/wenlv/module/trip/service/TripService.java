@@ -118,6 +118,8 @@ public class TripService {
         if (patch.getCity() != null && !patch.getCity().isBlank()) trip.setCity(patch.getCity());
         if (patch.getStartDate() != null) trip.setStartDate(patch.getStartDate());
         if (patch.getEndDate() != null) trip.setEndDate(patch.getEndDate());
+        // AI 规划原文：协作页「AI 重新规划」生成后保存，行程地图按其「地图点」解析
+        if (patch.getPlanMarkdown() != null && !patch.getPlanMarkdown().isBlank()) trip.setPlanMarkdown(patch.getPlanMarkdown());
         tripMapper.updateById(trip);
         // 之前没填出发日期、这次补填了 → 自动生成出发前 1 天的提醒
         if (!hadStart && trip.getStartDate() != null) {

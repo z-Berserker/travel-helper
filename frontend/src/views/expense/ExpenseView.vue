@@ -56,11 +56,8 @@
           </template>
           <div v-if="settleGroups.length" class="settle-groups">
             <div v-for="g in settleGroups" :key="g.from" class="settle-person">
-              <div class="sp-head">
-                <span class="sp-name">{{ g.from }}</span>
-                <span class="sp-total">需付款 <b>¥{{ g.total.toFixed(2) }}</b></span>
-              </div>
               <div v-for="(r, j) in g.rows" :key="j" class="sp-row">
+                <span class="sp-name">{{ g.from }}</span>
                 <span class="sp-arrow">→</span>
                 <span class="sp-to">{{ r.to }}</span>
                 <span class="sp-amt">¥{{ r.amount.toFixed(2) }}</span>
@@ -92,12 +89,16 @@
         <el-form-item label="金额"><el-input-number v-model="addForm.amount" :min="0" :precision="2" /></el-form-item>
         <el-form-item label="日期"><el-date-picker v-model="addForm.payDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
         <el-form-item label="城市">
-          <el-select v-model="addForm.city" filterable placeholder="选择省份 / 城市" style="width:100%">
-            <el-option-group v-for="g in fullRegions" :key="g.province" :label="g.province">
-              <el-option :label="g.province + '（全省）'" :value="g.province" />
-              <el-option v-for="c in g.cities" :key="c" :label="c" :value="c" />
-            </el-option-group>
-          </el-select>
+          <el-cascader
+            v-model="addRegionValue"
+            :options="regionOptions"
+            :props="{ checkStrictly: true }"
+            filterable
+            clearable
+            placeholder="选择省份 / 城市"
+            style="width:100%"
+            @change="onAddRegionChange"
+          />
         </el-form-item>
         <el-form-item label="付款人"><el-input v-model="addForm.payer" /></el-form-item>
         <el-form-item label="参与人"><el-input v-model="addForm.participants" placeholder="逗号分隔，如:张三,李四,王五" /></el-form-item>
@@ -131,7 +132,20 @@ const addForm = ref({ title: '', category: 'food', amount: 0, payDate: new Date(
 
 // 城市下拉选项
 // 全国省份-城市数据集：省份可选「全省」，城市按省分组，filterable 输入即筛选
-const fullRegions = FULL_REGIONS
+/** 级联选项：省份为一级节点（checkStrictly 可直接选省），城市收进其下二级展开 */
+const regionOptions = FULL_REGIONS.map(g => ({
+  value: g.province,
+  label: g.province,
+  children: g.cities.length ? g.cities.map(c => ({ value: c, label: c })) : undefined
+}))
+
+/** 记账城市级联值：['山西'] = 全省；['山西','太原'] = 太原市 */
+const addRegionValue = ref<string[]>([])
+
+function onAddRegionChange(v: string[] | null) {
+  const path = v || []
+  addForm.value.city = path.length ? path[path.length - 1] : ''
+}
 
 const pieChartRef = ref<HTMLElement>()
 const barChartRef = ref<HTMLElement>()
@@ -260,6 +274,7 @@ async function doReset() {
 
 function resetAddForm() {
   addForm.value = { title: '', category: 'food', amount: 0, payDate: new Date().toISOString().slice(0, 10), payer: addForm.value.payer, participants: '', note: '', city: '' }
+  addRegionValue.value = []
 }
 
 onMounted(() => loadData())
@@ -280,20 +295,21 @@ watch(() => props.tripId, () => { if (props.tripId) { tripId.value = props.tripI
 .header-actions { display: flex; gap: 8px; }
 .stat-val { font-size: 24px; font-weight: bold; color: #409eff; }
 .stat-label { font-size: 13px; color: #999; margin-top: 4px; }
-.main-row { display: flex; gap: 12px; }
+.main-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .charts-col { width: 400px; flex-shrink: 0; }
-.list-col { flex: 1; }
+/* 关键：min-width:0 防止 flex 子项被内部长内容撑开导致整页横向滚动 */
+.list-col { flex: 1; min-width: 0; }
+.list-col :deep(.el-card__body) { overflow-x: auto; }
+.sr-text { word-break: break-all; }
 .card-title { font-weight: bold; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .chart-box { height: 250px; }
 .settle-sub { font-size: 12px; font-weight: normal; color: #909399; margin-left: 6px; }
 .settle-groups { display: flex; flex-direction: column; gap: 10px; }
-.settle-person { background: #f8f9fb; border-radius: 6px; padding: 8px 12px; }
-.sp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.settle-person { background: #f8f9fb; border-radius: 6px; padding: 4px 12px; }
+.settle-person + .settle-person { margin-top: 6px; }
 .sp-name { font-weight: 600; color: #f56c6c; font-size: 15px; }
-.sp-total { font-size: 13px; color: #606266; }
-.sp-total b { color: #409eff; font-size: 15px; }
-.sp-row { display: flex; align-items: center; gap: 8px; padding: 3px 0 3px 14px; }
+.sp-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .sp-arrow { color: #999; }
 .sp-to { font-weight: 500; color: #67c23a; }
 .sp-amt { margin-left: auto; font-weight: bold; color: #409eff; }

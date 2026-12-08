@@ -16,7 +16,12 @@
  * 退到携程酒店频道首页，而不是拼一个假搜索链接。
  */
 export function buildCtripUrl(hotel: { name: string; city?: string; meituanUrl?: string }): string {
-  return detailUrl(hotel.meituanUrl) || 'https://hotels.ctrip.com/'
+  const detail = detailUrl(hotel.meituanUrl)
+  if (detail) return detail
+  // 旧数据（H5 搜索链接）无详情页 ID：searchpage/hotel.html 已是软 404，
+  // 搜索列表页又不认 keyword，拼假链接只会更乱——退到携程酒店频道首页。
+  // 正解是跑 scripts/fetch_ctrip_db.js 反查 hotelId 写库，跳详情页直链。
+  return 'https://hotels.ctrip.com/'
 }
 
 /** 判断后端链接是否为携程酒店详情页；是则返回规范化的短链，否则 null */

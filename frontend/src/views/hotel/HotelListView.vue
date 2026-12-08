@@ -7,12 +7,16 @@
 
     <!-- 筛选栏 -->
     <div class="filter-bar">
-      <el-select v-model="city" placeholder="选择省份 / 城市" clearable filterable style="width: 170px" @change="reload">
-        <el-option-group v-for="g in fullRegions" :key="g.province" :label="g.province">
-          <el-option :label="g.province + '（全省）'" :value="g.province" />
-          <el-option v-for="c in g.cities" :key="c" :label="c" :value="c" />
-        </el-option-group>
-      </el-select>
+      <el-cascader
+        v-model="regionValue"
+        :options="regionOptions"
+        :props="{ checkStrictly: true }"
+        placeholder="选择省份 / 城市"
+        clearable
+        filterable
+        style="width: 220px"
+        @change="reload"
+      />
       <el-autocomplete
         v-model="keyword"
         :fetch-suggestions="fetchHotelSuggs"
@@ -110,24 +114,36 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Location } from '@element-plus/icons-vue'
 import { listHotels, recommend, type Hotel } from '@/api/hotel'
-import { FULL_REGIONS, isProvince } from '@/utils/regions-full'
+import { FULL_REGIONS } from '@/utils/regions-full'
 import { buildCtripUrl } from '@/utils/ctrip'
 
-/** 全国省份-城市数据（酒店下拉分组用） */
-const fullRegions = FULL_REGIONS
-
 const router = useRouter()
-const city = ref('')
+/** 级联选中值：['山西'] = 全省；['山西','太原'] = 城市；[] = 不筛选 */
+const regionValue = ref<string[]>([])
 const keyword = ref('')
+
+/** 级联选项：省份为一级节点（checkStrictly 可直接选省），城市收进其下二级展开 */
+const regionOptions = computed(() =>
+  FULL_REGIONS.map(g => ({
+    value: g.province,
+    label: g.province,
+    children: g.cities.length ? g.cities.map(c => ({ value: c, label: c })) : undefined
+  }))
+)
 
 /** 城市筛选参数：选省份时自动展开为全省城市集合（后端 cities IN 查询） */
 const cityParam = computed(() => {
-  const v = city.value || ''
-  if (!v) return { city: undefined as string | undefined, cities: undefined as string | undefined }
-  if (isProvince(v)) {
-    return { city: undefined as string | undefined, cities: FULL_REGIONS.find(g => g.province === v)?.cities.join(',') || undefined }
+  const v = regionValue.value
+  if (!v.length) return { city: undefined as string | undefined, cities: undefined as string | undefined }
+  if (v.length === 1) {
+    // 选省份：cities 拼出空串时回退为该省市本身的 city 精确查询，否则会丢失过滤条件变成全库推荐
+    // （直辖市/港澳台在 FULL_REGIONS 里 cities 为空数组）
+    const cities = FULL_REGIONS.find(g => g.province === v[0])?.cities.filter(c => c && c.trim()).join(',') || ''
+    if (cities) return { city: undefined as string | undefined, cities }
+    return { city: v[0], cities: undefined as string | undefined }
   }
-  return { city: v, cities: undefined as string | undefined }
+  // 选具体城市
+  return { city: v[v.length - 1], cities: undefined as string | undefined }
 })
 const priceRange = ref('')
 const recommendList = ref<Hotel[]>([])
@@ -178,11 +194,18 @@ async function fetchHotelSuggs(qs: string, cb: (arr: { value: string; sub?: stri
   } catch { cb([]) }
 }
 function onHotelPick(item: { value: string }) { keyword.value = item.value; reload() }
-function resetFilter() { city.value = ''; keyword.value = ''; priceRange.value = ''; reload() }
+function resetFilter() { regionValue.value = []; keyword.value = ''; priceRange.value = ''; reload() }
 function rankClass(idx: number) { return idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : '' }
 function goCtrip(h: Hotel) {
   const url = buildCtripUrl(h)
-  if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
+  // 注意：window.open 带 'noopener' 特性串时返回值恒为 null，不能用来判断是否被拦截
+  const win = window.open(url, '_blank')
+  if (win) {
+    win.opener = null // 手动断开 opener 引用，等效 noopener
+  } else {
+    // 浏览器真正拦截弹窗时直接当前页跳转兜底
+    window.location.href = url
+  }
 }
 function goDetail(id: number) { router.push(`/hotels/${id}`) }
 

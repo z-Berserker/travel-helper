@@ -119,11 +119,14 @@ function formatWeek(d: string) {
 
 function goCtrip() {
   const url = ctripUrl.value
-  const win = window.open(url, '_blank', 'noopener')
-  if (!win) {
-    ElMessage.warning('弹窗被拦截，请在下方点「点此手动打开」')
+  // 注意：window.open 带 'noopener' 特性串时返回值恒为 null，不能用来判断是否被拦截
+  const win = window.open(url, '_blank')
+  if (win) {
+    win.opener = null // 手动断开 opener 引用，等效 noopener
+    ElMessage.info('已在新窗口打开携程预订页')
   } else {
-    ElMessage.info('已跳转携程酒店搜索页，请在携程完成预订')
+    // 浏览器真正拦截弹窗时直接当前页跳转兜底，不让用户卡住
+    window.location.href = url
   }
 }
 
