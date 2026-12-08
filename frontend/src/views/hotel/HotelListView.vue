@@ -2,19 +2,32 @@
   <div class="hotel-page">
     <!-- 顶部入口 -->
     <div class="top-bar">
-      <el-button type="warning" @click="goWaimai">
-        <el-icon><ShoppingCart /></el-icon> 美团外卖
-      </el-button>
-      <span class="tip">酒店性价比排行 + 美团预订 + 外卖，一站式觅行云小游服务</span>
+      <span class="tip">酒店性价比排行 + 携程预订，一站式觅行云小游服务</span>
     </div>
 
     <!-- 筛选栏 -->
     <div class="filter-bar">
-      <el-select v-model="city" placeholder="选择城市" clearable style="width: 140px" @change="reload">
-        <el-option v-for="c in cities" :key="c" :label="c" :value="c" />
+      <el-select v-model="city" placeholder="选择省份 / 城市" clearable filterable style="width: 170px" @change="reload">
+        <el-option-group v-for="g in fullRegions" :key="g.province" :label="g.province">
+          <el-option :label="g.province + '（全省）'" :value="g.province" />
+          <el-option v-for="c in g.cities" :key="c" :label="c" :value="c" />
+        </el-option-group>
       </el-select>
-      <el-input v-model="keyword" placeholder="搜索酒店名/地址/标签" clearable style="width: 220px"
-        @keyup.enter="reload" @clear="reload" />
+      <el-autocomplete
+        v-model="keyword"
+        :fetch-suggestions="fetchHotelSuggs"
+        value-key="value"
+        placeholder="搜索酒店名/地址/标签"
+        clearable
+        style="width: 220px"
+        @keyup.enter="reload"
+        @clear="reload"
+        @select="onHotelPick"
+      >
+        <template #default="{ item }">
+          <div class="kw-sugg"><span class="kw-name">{{ item.value }}</span><span v-if="item.sub" class="kw-sub">{{ item.sub }}</span></div>
+        </template>
+      </el-autocomplete>
       <el-select v-model="priceRange" placeholder="价格区间" clearable style="width: 140px" @change="reload">
         <el-option label="不限" value="" />
         <el-option label="¥300以下" value="0-300" />
@@ -59,7 +72,7 @@
                 </span>
               </div>
               <div class="score-box"><span class="score-label">性价比</span><span class="score-val">{{ item.score }}</span></div>
-              <el-button type="warning" size="small" @click.stop="goMeituan(item)">去美团预订</el-button>
+              <el-button type="warning" size="small" @click.stop="goCtrip(item)">携程预订</el-button>
               <el-button size="small" @click.stop="goDetail(item.id)">详情</el-button>
             </div>
           </div>
@@ -92,16 +105,30 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Location, ShoppingCart } from '@element-plus/icons-vue'
-import { listCities, listHotels, recommend, type Hotel } from '@/api/hotel'
+import { Location } from '@element-plus/icons-vue'
+import { listHotels, recommend, type Hotel } from '@/api/hotel'
+import { FULL_REGIONS, isProvince } from '@/utils/regions-full'
+import { buildCtripUrl } from '@/utils/ctrip'
+
+/** 全国省份-城市数据（酒店下拉分组用） */
+const fullRegions = FULL_REGIONS
 
 const router = useRouter()
-const cities = ref<string[]>([])
 const city = ref('')
 const keyword = ref('')
+
+/** 城市筛选参数：选省份时自动展开为全省城市集合（后端 cities IN 查询） */
+const cityParam = computed(() => {
+  const v = city.value || ''
+  if (!v) return { city: undefined as string | undefined, cities: undefined as string | undefined }
+  if (isProvince(v)) {
+    return { city: undefined as string | undefined, cities: FULL_REGIONS.find(g => g.province === v)?.cities.join(',') || undefined }
+  }
+  return { city: v, cities: undefined as string | undefined }
+})
 const priceRange = ref('')
 const recommendList = ref<Hotel[]>([])
 const pageList = ref<Hotel[]>([])
@@ -115,14 +142,10 @@ function coverUrl(h: Hotel): string {
   return h.coverImageSigned || h.coverImage || ''
 }
 
-async function loadCities() {
-  try { cities.value = (await listCities()).data || [] } catch { /* */ }
-}
-
 async function loadRecommend() {
   loadingRecommend.value = true
   try {
-    const res = await recommend({ city: city.value || undefined, keyword: keyword.value || undefined, limit: 10 })
+    const res = await recommend({ city: cityParam.value.city, cities: cityParam.value.cities, keyword: keyword.value || undefined, limit: 10 })
     let list = res.data || []
     if (priceRange.value) {
       const [a, b] = priceRange.value.split('-').map(Number)
@@ -137,41 +160,56 @@ async function loadPage() {
   try {
     let minP: number | undefined, maxP: number | undefined
     if (priceRange.value) { const [a, b] = priceRange.value.split('-').map(Number); minP = a; maxP = b }
-    const res = await listHotels({ page: pageNum.value, size: pageSize.value, city: city.value || undefined, keyword: keyword.value || undefined, minPrice: minP, maxPrice: maxP })
+    const res = await listHotels({ page: pageNum.value, size: pageSize.value, city: cityParam.value.city, cities: cityParam.value.cities, keyword: keyword.value || undefined, minPrice: minP, maxPrice: maxP })
     pageList.value = res.data.records || []
     total.value = res.data.total || 0
   } catch { ElMessage.error('加载列表失败') } finally { loadingPage.value = false }
 }
 
 function reload() { loadRecommend(); pageNum.value = 1; loadPage() }
+
+// ---- 关键字下拉补齐：按关键字查酒店名 ----
+async function fetchHotelSuggs(qs: string, cb: (arr: { value: string; sub?: string }[]) => void) {
+  const k = (qs || '').trim()
+  if (!k) { cb([]); return }
+  try {
+    const res = await listHotels({ page: 1, size: 6, keyword: k })
+    cb((res.data?.records || []).map((h: Hotel) => ({ value: h.name, sub: h.city })))
+  } catch { cb([]) }
+}
+function onHotelPick(item: { value: string }) { keyword.value = item.value; reload() }
 function resetFilter() { city.value = ''; keyword.value = ''; priceRange.value = ''; reload() }
 function rankClass(idx: number) { return idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : '' }
-function goMeituan(h: Hotel) {
-  const url = h.meituanUrl || `https://i.meituan.com/awp/h5/hotel/search/search.html?q=${encodeURIComponent(h.name)}`
+function goCtrip(h: Hotel) {
+  const url = buildCtripUrl(h)
   if (!window.open(url, '_blank', 'noopener')) ElMessage.warning('弹窗被拦截，请允许本站弹窗后重试')
 }
-function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 function goDetail(id: number) { router.push(`/hotels/${id}`) }
 
-onMounted(async () => { await loadCities(); reload() })
+onMounted(() => { reload() })
 </script>
 
 <style scoped>
 .hotel-page { display: flex; flex-direction: column; gap: 16px; }
-.top-bar { background: #fff; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+
+/* 关键字下拉补齐 */
+.kw-sugg { display: flex; align-items: center; gap: 8px; }
+.kw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kw-sub { flex-shrink: 0; font-size: 11px; color: var(--wenlv-muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-bar { background: var(--wenlv-card-bg); border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
 .tip { font-size: 13px; color: var(--wenlv-muted); }
-.filter-bar { background: #fff; border-radius: 8px; padding: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
-.section { background: #fff; border-radius: 8px; padding: 16px 20px; }
+.filter-bar { background: var(--wenlv-card-bg); border-radius: 8px; padding: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+.section { background: var(--wenlv-card-bg); border-radius: 8px; padding: 16px 20px; }
 .section-title { margin: 0 0 12px; font-size: 16px; }
 .rank-list { display: flex; flex-direction: column; gap: 12px; }
 .rank-card { display: flex; gap: 14px; align-items: stretch; padding: 12px; border-radius: 8px; border: 1px solid #f0f0f0; cursor: pointer; transition: box-shadow .2s; }
 .rank-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); }
-.rank-no { width: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--wenlv-muted); border-radius: 6px; background: #f5f7fa; flex-shrink: 0; }
+.rank-no { width: 32px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--wenlv-muted); border-radius: 6px; background: var(--wenlv-soft-bg); flex-shrink: 0; }
 .rank-no.gold { background: linear-gradient(135deg,#ffd700,#ffb700); color: #fff; }
 .rank-no.silver { background: linear-gradient(135deg,#c0c0c0,#a8a8a8); color: #fff; }
 .rank-no.bronze { background: linear-gradient(135deg,#cd7f32,#b8732a); color: #fff; }
 .cover { width: 120px; height: 90px; border-radius: 6px; flex-shrink: 0; }
-.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 32px; background: #f5f7fa; }
+.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 32px; background: var(--wenlv-soft-bg); }
 .card-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .hotel-name { font-size: 15px; font-weight: 600; }

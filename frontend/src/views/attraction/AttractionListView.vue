@@ -3,19 +3,26 @@
     <div class="page-header">
       <div>
         <h3 class="page-title">景区管理</h3>
-        <p class="page-subtitle">共 {{ total }} 个景区，按热度排序</p>
+        <p class="page-subtitle">共 {{ total }} 个景区 · 当前排序：{{ sortText }}</p>
       </div>
       <el-button v-if="isAdmin" type="primary" @click="openCreate">新增景区</el-button>
     </div>
 
     <div class="toolbar">
-      <el-input
+      <el-autocomplete
         v-model="query.keyword"
+        :fetch-suggestions="fetchKeywordSuggs"
+        value-key="value"
         placeholder="搜索名称 / 城市 / 简介"
         clearable
         style="width: 220px"
         @keyup.enter="search"
-      />
+        @select="onKeywordPick"
+      >
+        <template #default="{ item }">
+          <div class="kw-sugg"><span class="kw-name">{{ item.value }}</span><span v-if="item.sub" class="kw-sub">{{ item.sub }}</span></div>
+        </template>
+      </el-autocomplete>
       <el-select
         v-model="query.province"
         placeholder="选择省份"
@@ -51,6 +58,8 @@
         <el-option label="动物园" value="动物园" />
         <el-option label="演艺" value="演艺" />
         <el-option label="5A景区" value="5A景区" />
+        <el-option label="4A景区" value="4A景区" />
+        <el-option label="3A景区" value="3A景区" />
       </el-select>
       <div class="price-range">
         <el-input-number
@@ -80,8 +89,8 @@
       <el-button @click="reset">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="records" stripe>
-      <el-table-column label="封面" width="90">
+<el-table v-loading="loading" :data="records" stripe :default-sort="{ prop: 'heat', order: 'descending' }" @sort-change="onSortChange">
+<el-table-column label="封面" width="90">
         <template #default="scope">
           <el-image
             v-if="scope.row.coverImageSigned || scope.row.coverImage"
@@ -96,15 +105,15 @@
           <span v-else class="muted">无图</span>
         </template>
       </el-table-column>
-      <el-table-column prop="name" label="景区名称" min-width="180" />
-      <el-table-column prop="city" label="城市" width="90" />
-      <el-table-column prop="level" label="等级" width="80" />
+      <el-table-column prop="name" label="景区名称" min-width="180" sortable="custom" :sort-orders="['ascending', 'descending']" />
+      <el-table-column prop="city" label="城市" width="100" sortable="custom" :sort-orders="['ascending', 'descending']" />
+      <el-table-column prop="level" label="等级" width="85" sortable="custom" :sort-orders="['ascending', 'descending']" />
       <el-table-column prop="category" label="分类" width="110" />
-      <el-table-column label="票价" width="90">
+      <el-table-column prop="ticketPrice" label="票价" width="95" sortable="custom" :sort-orders="['descending', 'ascending']">
         <template #default="scope">￥{{ Number(scope.row.ticketPrice || 0).toFixed(2) }}</template>
       </el-table-column>
-      <el-table-column prop="rating" label="评分" width="80" />
-      <el-table-column prop="heat" label="热度" width="90" />
+      <el-table-column prop="rating" label="评分" width="85" sortable="custom" :sort-orders="['descending', 'ascending']" />
+      <el-table-column prop="heat" label="热度" width="95" sortable="custom" :sort-orders="['descending', 'ascending']" />
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click="goDetail(scope.row.id)">详情</el-button>
@@ -228,7 +237,29 @@ const query = reactive({
   level: '',
   category: '',
   minPrice: undefined as number | undefined,
-  maxPrice: undefined as number | undefined
+  maxPrice: undefined as number | undefined,
+  sortBy: 'heat',
+  sortOrder: 'desc'
+})
+
+/** 点击表头排序（服务端排序，跨页生效） */
+function onSortChange({ prop, order }: { prop: string; order: string | null }) {
+  if (!order) { query.sortBy = 'heat'; query.sortOrder = 'desc' }
+  else {
+    query.sortBy = prop === 'ticketPrice' ? 'price' : prop
+    query.sortOrder = order === 'ascending' ? 'asc' : 'desc'
+  }
+  search()
+}
+
+const SORT_LABELS: Record<string, string> = { name: '景区名称', city: '城市', level: '等级', price: '票价', rating: '评分', heat: '热度' }
+const sortText = computed(() => {
+  const label = SORT_LABELS[query.sortBy] || '热度'
+  const asc = query.sortOrder === 'asc'
+  if (query.sortBy === 'city' || query.sortBy === 'level') {
+    return `${label}分组（同${label}排在一起），组内按热度从高到低`
+  }
+  return asc ? `${label}从低到高` : `${label}从高到低`
 })
 
 const cityOptions = computed(() => {
@@ -264,6 +295,27 @@ function search() {
   load()
 }
 
+// ---- 关键字下拉补齐：省份/城市 + 景点搜索 ----
+interface KwSugg { value: string; sub?: string }
+async function fetchKeywordSuggs(qs: string, cb: (arr: KwSugg[]) => void) {
+  const k = (qs || '').trim()
+  if (!k) { cb([]); return }
+  const out: KwSugg[] = []
+  for (const r of regions.value || []) {
+    if (r.province && r.province.includes(k)) out.push({ value: r.province, sub: '省' })
+    for (const c of r.cities || []) if (c && c.includes(k)) out.push({ value: c, sub: r.province })
+  }
+  try {
+    const result = await pageAttractions({ page: 1, size: 6, keyword: k })
+    for (const a of result.data?.records || []) out.push({ value: a.name, sub: a.city })
+  } catch { /* 景点候选失败不影响城市候选 */ }
+  cb(out.slice(0, 9))
+}
+function onKeywordPick(item: KwSugg) {
+  query.keyword = item.value
+  search()
+}
+
 function reset() {
   query.keyword = ''
   query.city = ''
@@ -272,6 +324,8 @@ function reset() {
   query.category = ''
   query.minPrice = undefined
   query.maxPrice = undefined
+  query.sortBy = 'heat'
+  query.sortOrder = 'desc'
   query.page = 1
   load()
 }
@@ -371,6 +425,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 关键字下拉补齐 */
+.kw-sugg { display: flex; align-items: center; gap: 8px; }
+.kw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kw-sub { flex-shrink: 0; font-size: 11px; color: var(--wenlv-muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .cover {
   width: 56px;
   height: 40px;
@@ -381,8 +440,8 @@ onMounted(() => {
   width: 56px;
   height: 40px;
   border-radius: 4px;
-  background: #f1f5f9;
-  color: #94a3b8;
+  background: var(--wenlv-soft-bg);
+  color: var(--wenlv-muted);
   font-size: 11px;
   display: flex;
   align-items: center;

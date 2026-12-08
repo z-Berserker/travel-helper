@@ -1,8 +1,11 @@
 <template>
   <div class="register-page">
+    <div class="theme-corner">
+      <ThemeSwitcher compact />
+    </div>
     <div class="register-card">
       <div class="brand-block">
-        <div class="logo">觅行云小游</div>
+        <img class="logo" src="/images/icon-app.png" alt="觅行云小游" />
         <h1>注册账号</h1>
         <p>创建账号后即可浏览景区与使用 AI 伴游</p>
       </div>
@@ -31,6 +34,13 @@
             size="large"
           />
         </el-form-item>
+        <el-form-item prop="inviteCode">
+          <el-input
+            v-model="form.inviteCode"
+            placeholder="邀请码（管理员要求时填写，可选）"
+            size="large"
+          />
+        </el-form-item>
         <el-button type="primary" size="large" class="submit" :loading="loading" @click="submit">
           注册并登录
         </el-button>
@@ -48,6 +58,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import ThemeSwitcher from '@/components/common/ThemeSwitcher.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -58,7 +69,8 @@ const form = reactive({
   username: '',
   nickname: '',
   password: '',
-  confirmPassword: ''
+  confirmPassword: '',
+  inviteCode: ''
 })
 
 const rules: FormRules = {
@@ -103,7 +115,8 @@ async function submit() {
       username: form.username.trim(),
       password: form.password,
       confirmPassword: form.confirmPassword,
-      nickname: form.nickname.trim() || undefined
+      nickname: form.nickname.trim() || undefined,
+      inviteCode: form.inviteCode.trim() || undefined
     })
     ElMessage.success('注册成功，已自动登录')
     router.push('/dashboard')
@@ -121,15 +134,25 @@ async function submit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
+  background: var(--wenlv-login-bg);
+  position: relative;
+  transition: background 0.26s ease;
+}
+
+.theme-corner {
+  position: fixed;
+  top: 22px;
+  right: 26px;
+  z-index: 10;
 }
 
 .register-card {
   width: 420px;
-  background: #fff;
-  border-radius: 12px;
+  background: var(--wenlv-card-bg);
+  border-radius: var(--wenlv-radius, 12px);
   padding: 40px 36px 28px;
-  box-shadow: 0 8px 30px rgba(17, 24, 39, 0.06);
+  box-shadow: var(--wenlv-shadow);
+  transition: background-color 0.26s ease, box-shadow 0.26s ease;
 }
 
 .brand-block {
@@ -141,7 +164,8 @@ async function submit() {
   width: 48px;
   height: 48px;
   margin: 0 auto 12px;
-  border-radius: 12px;
+  border-radius: var(--wenlv-radius, 12px);
+  object-fit: cover;
   background: var(--wenlv-primary);
   color: #fff;
   display: flex;

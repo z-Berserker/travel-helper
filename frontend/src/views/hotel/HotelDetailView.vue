@@ -32,16 +32,13 @@
               <span class="price">¥{{ hotel.price }}</span>
               <span class="origin" v-if="hotel.originalPrice && hotel.originalPrice > hotel.price">¥{{ hotel.originalPrice }}</span>
             </div>
-            <el-button type="warning" size="large" @click="goMeituan">
-              <el-icon><ShoppingCart /></el-icon> 去美团预订
-            </el-button>
-            <el-button size="large" @click="goWaimai">
-              <el-icon><Food /></el-icon> 周边外卖
+            <el-button type="warning" size="large" @click="goCtrip">
+              <el-icon><ShoppingCart /></el-icon> 携程预订
             </el-button>
           </div>
           <div class="booking-tip">
-            预订在美团完成（本 Demo 仅跳转搜索页，不代下单）；如未自动打开，请允许弹窗或
-            <a :href="meituanUrl" target="_blank" rel="noopener">点此手动打开</a>。
+            预订在携程完成（本 Demo 跳到携程酒店搜索页，不代下单）；如未自动打开，请允许弹窗或
+            <a :href="ctripUrl" target="_blank" rel="noopener">点此手动打开</a>。
           </div>
         </div>
       </div>
@@ -88,8 +85,9 @@
 import { onMounted, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Location, ShoppingCart, Food } from '@element-plus/icons-vue'
+import { Location, ShoppingCart } from '@element-plus/icons-vue'
 import { addReview, getHotelDetail, type Hotel, type HotelPriceCalendar, type HotelReview } from '@/api/hotel'
+import { buildCtripUrl } from '@/utils/ctrip'
 
 const route = useRoute()
 const loading = ref(false)
@@ -99,7 +97,7 @@ const reviews = ref<HotelReview[]>([])
 const reviewForm = ref({ userName: '', rating: 5, content: '' })
 
 const coverUrl = computed(() => hotel.value?.coverImageSigned || hotel.value?.coverImage || '')
-const meituanUrl = computed(() => hotel.value?.meituanUrl || 'https://i.meituan.com/awp/h5/hotel/search/search.html')
+const ctripUrl = computed(() => hotel.value ? buildCtripUrl(hotel.value) : 'https://hotels.ctrip.com/')
 
 async function load() {
   const id = Number(route.params.id)
@@ -119,16 +117,15 @@ function formatWeek(d: string) {
   return '周' + days[new Date(d).getDay()]
 }
 
-function goMeituan() {
-  const url = meituanUrl.value
+function goCtrip() {
+  const url = ctripUrl.value
   const win = window.open(url, '_blank', 'noopener')
   if (!win) {
     ElMessage.warning('弹窗被拦截，请在下方点「点此手动打开」')
   } else {
-    ElMessage.info('已跳转美团搜索页，请在美团完成预订')
+    ElMessage.info('已跳转携程酒店搜索页，请在携程完成预订')
   }
 }
-function goWaimai() { window.open('https://waimai.meituan.com/', '_blank') }
 
 async function submitReview() {
   if (!reviewForm.value.userName.trim() || !reviewForm.value.content.trim()) {
@@ -148,9 +145,9 @@ onMounted(load)
 
 <style scoped>
 .detail-page { display: flex; flex-direction: column; gap: 16px; }
-.info-card { background: #fff; border-radius: 8px; padding: 20px; display: flex; gap: 24px; }
+.info-card { background: var(--wenlv-card-bg); border-radius: 8px; padding: 20px; display: flex; gap: 24px; }
 .cover { width: 320px; height: 200px; border-radius: 8px; flex-shrink: 0; }
-.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; background: #f5f7fa; border-radius: 8px; }
+.cover-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; background: var(--wenlv-soft-bg); border-radius: 8px; }
 .info-body { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .info-name { display: flex; align-items: center; gap: 12px; }
 .info-name h2 { margin: 0; font-size: 22px; }
@@ -159,14 +156,14 @@ onMounted(load)
 .info-meta span { display: flex; align-items: center; gap: 4px; }
 .info-tags, .info-facilities { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .fac-label { font-size: 13px; color: var(--wenlv-muted); }
-.info-desc { font-size: 14px; line-height: 1.6; color: #555; }
+.info-desc { font-size: 14px; line-height: 1.6; color: var(--wenlv-muted); }
 .info-action { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
 .booking-tip { font-size: 12px; color: var(--wenlv-muted); margin-top: 4px; }
-.booking-tip a { color: #409eff; }
+.booking-tip a { color: var(--wenlv-primary); }
 .price-box { display: flex; align-items: baseline; gap: 8px; }
 .price { font-size: 28px; font-weight: 700; color: #ff4d4f; }
 .origin { font-size: 14px; color: var(--wenlv-muted); text-decoration: line-through; }
-.section { background: #fff; border-radius: 8px; padding: 20px; }
+.section { background: var(--wenlv-card-bg); border-radius: 8px; padding: 20px; }
 .section h3 { margin: 0 0 16px; font-size: 16px; }
 .price-calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
 .cal-day { border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px; text-align: center; }
@@ -179,7 +176,7 @@ onMounted(load)
 .cal-stock { font-size: 11px; color: var(--wenlv-muted); }
 .review-form { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
 .review-list { display: flex; flex-direction: column; gap: 12px; }
-.review-item { padding: 12px; border-radius: 6px; background: #fafafa; }
+.review-item { padding: 12px; border-radius: 6px; background: var(--wenlv-soft-bg); }
 .rv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .rv-user { font-weight: 600; font-size: 14px; }
 .rv-time { font-size: 12px; color: var(--wenlv-muted); margin-left: auto; }

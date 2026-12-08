@@ -85,3 +85,78 @@ export function updateAttraction(id: number, data: Partial<Attraction>) {
 export function deleteAttraction(id: number) {
   return request.delete<unknown, ApiResult<null>>(`/attractions/${id}`)
 }
+
+/* ============ 景区评论 / 打卡足迹 ============ */
+
+export interface AttractionReview {
+  id: number
+  attractionId: number
+  userId?: number
+  userName: string
+  rating: number
+  content: string
+  createTime?: string
+}
+
+/** 景区评论列表 */
+export function listAttractionReviews(id: number | string) {
+  return request.get<unknown, ApiResult<AttractionReview[]>>(`/attractions/${id}/reviews`)
+}
+
+/** 发表景区评论（评分 0~5） */
+export function addAttractionReview(id: number | string, data: { rating: number; content: string }) {
+  return request.post<unknown, ApiResult<AttractionReview>>(`/attractions/${id}/reviews`, data)
+}
+
+export interface VisitItem {
+  attractionId: number
+  name: string
+  city: string
+  level?: string
+  latitude?: number
+  longitude?: number
+  coverImage?: string
+  visitDate?: string
+}
+
+export interface MyVisits {
+  visits: VisitItem[]
+  attractionIds: number[]
+}
+
+/** 打卡 */
+export function checkinAttraction(id: number | string) {
+  return request.post<unknown, ApiResult<{ id: number; attractionId: number }>>(`/attractions/${id}/checkin`)
+}
+
+/** 取消打卡 */
+export function cancelCheckin(id: number | string) {
+  return request.delete<unknown, ApiResult<null>>(`/attractions/${id}/checkin`)
+}
+
+/** 是否已打卡 */
+export function hasCheckedIn(id: number | string) {
+  return request.get<unknown, ApiResult<boolean>>(`/attractions/${id}/checkin`)
+}
+
+/** 我的足迹（含坐标，供足迹地图使用） */
+export function myVisits() {
+  return request.get<unknown, ApiResult<MyVisits>>('/attractions/visits/my')
+}
+/* ============ 附近景区（语音导览 GPS 围栏） ============ */
+
+export interface NearbyAttraction extends Attraction {
+  /** 与当前位置的球面距离（公里） */
+  distanceKm: number
+  coverImageSigned?: string
+}
+
+/** 查询当前位置附近 radiusKm 公里内的景区，按距离从近到远排序 */
+export function nearbyAttractions(params: {
+  latitude: number
+  longitude: number
+  radiusKm?: number
+  limit?: number
+}) {
+  return request.get<unknown, ApiResult<NearbyAttraction[]>>('/attractions/nearby', { params })
+}

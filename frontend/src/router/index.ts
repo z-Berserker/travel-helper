@@ -39,12 +39,19 @@ const router = createRouter({
           meta: { title: '景区详情' }
         },
         {
+          path: 'footprint',
+          name: 'footprint',
+          component: () => import('@/views/attraction/FootprintView.vue'),
+          meta: { title: '我的足迹' }
+        },
+        {
           path: 'ai',
           name: 'ai',
           component: () => import('@/views/ai/AiChatView.vue'),
           meta: { title: 'AI 伴游' }
         },
         {
+
           path: 'hotels',
           name: 'hotels',
           component: () => import('@/views/hotel/HotelListView.vue'),
@@ -55,6 +62,24 @@ const router = createRouter({
           name: 'hotel-detail',
           component: () => import('@/views/hotel/HotelDetailView.vue'),
           meta: { title: '酒店详情' }
+        },
+        {
+          path: 'trips',
+          name: 'trips',
+          component: () => import('@/views/trip/TripView.vue'),
+          meta: { title: '协作行程' }
+        },
+        {
+          path: 'reminders',
+          name: 'reminders',
+          component: () => import('@/views/trip/ReminderView.vue'),
+          meta: { title: '行程提醒' }
+        },
+        {
+          path: 'expenses',
+          name: 'expenses',
+          component: () => import('@/views/expense/ExpenseView.vue'),
+          meta: { title: '消费账单' }
         },
         {
           path: 'users',

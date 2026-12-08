@@ -1,6 +1,8 @@
-﻿-- 美团旅行助手真实价格更新
+-- 美团旅行助手真实价格更新
 -- 共52条酒店价格更新为美团实时查询价格
 -- 生成时间: 2026-11-26
+
+USE `wenlv_tourism`;
 
 UPDATE hotel SET price=283.00 WHERE id=1;
 UPDATE hotel SET price=187.00 WHERE id=3;

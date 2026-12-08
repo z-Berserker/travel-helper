@@ -23,8 +23,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 【LLM接入-接口层】普通对话、SSE 流式对话、会话查询。
@@ -35,7 +38,15 @@ public class AiChatController {
 
     private final AiChatService aiChatService;
     private final LlmClient llmClient;
-    private final ExecutorService executor = Executors.newCachedThreadPool();
+    /** 固定大小线程池：避免高并发下线程无限增长拖垮服务 */
+    private final ExecutorService executor = Executors.newFixedThreadPool(8, r -> {
+        Thread t = new Thread(r, "ai-sse-" + SSE_THREAD_SEQ.incrementAndGet());
+        t.setDaemon(true);
+        return t;
+    });
+    private static final AtomicInteger SSE_THREAD_SEQ = new AtomicInteger(0);
+    /** 每个用户同一时刻只允许一个流式请求，防止费用失控 */
+    private final Map<Long, Boolean> streamingUsers = new ConcurrentHashMap<>();
 
     public AiChatController(AiChatService aiChatService, LlmClient llmClient) {
         this.aiChatService = aiChatService;
@@ -60,7 +71,14 @@ public class AiChatController {
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@AuthenticationPrincipal User user,
                              @Valid @RequestBody ChatRequest request) {
+        if (streamingUsers.putIfAbsent(user.getId(), Boolean.TRUE) != null) {
+            throw new com.wenlv.common.BusinessException(429, "你已有一个 AI 回复正在进行，请稍候");
+        }
         SseEmitter emitter = new SseEmitter(180_000L);
+        Runnable cleanup = () -> streamingUsers.remove(user.getId());
+        emitter.onCompletion(cleanup);
+        emitter.onTimeout(cleanup);
+        emitter.onError(e -> cleanup.run());
         executor.execute(() -> {
             try {
                 aiChatService.stream(user.getId(), request, chunk -> {

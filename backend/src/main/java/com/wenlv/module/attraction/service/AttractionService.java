@@ -37,9 +37,11 @@ public class AttractionService {
     }
 
     public PageResult<Attraction> page(long page, long size, String keyword, String city, String province,
-                                       String level, String category, BigDecimal minPrice, BigDecimal maxPrice) {
+                                       String level, String category, BigDecimal minPrice, BigDecimal maxPrice,
+                                       String sortBy, String sortOrder) {
         PageResult<Attraction> result = PageResult.of(
-                searchService.search(page, size, keyword, city, province, level, category, minPrice, maxPrice));
+                searchService.search(page, size, keyword, city, province, level, category, minPrice, maxPrice,
+                        sortBy, sortOrder));
         result.getRecords().forEach(this::fillSignedCover);
         return result;
     }
@@ -115,6 +117,70 @@ public class AttractionService {
         }
         fillSignedCover(attraction);
         return attraction;
+    }
+
+    /**
+     * 附近景区检索：按球面距离（Haversine）排序，供语音导览 GPS 围栏使用。
+     *
+     * @param latitude  当前纬度
+     * @param longitude 当前经度
+     * @param radiusKm  围栏半径（公里，限制在 0.1~50）
+     * @param limit     返回条数上限（限制在 1~50）
+     */
+    public List<Map<String, Object>> nearby(double latitude, double longitude, double radiusKm, int limit) {
+        double safeRadius = Math.max(0.1, Math.min(radiusKm, 50));
+        int safeLimit = Math.max(1, Math.min(limit, 50));
+        List<Attraction> list = attractionMapper.selectList(new LambdaQueryWrapper<Attraction>()
+                .eq(Attraction::getStatus, 1)
+                .isNotNull(Attraction::getLatitude)
+                .isNotNull(Attraction::getLongitude));
+
+        List<Map<String, Object>> result = list.stream()
+                .map(item -> {
+                    double distance = distanceKm(latitude, longitude,
+                            item.getLatitude().doubleValue(), item.getLongitude().doubleValue());
+                    Map<String, Object> map = new LinkedHashMap<>();
+                    map.put("id", item.getId());
+                    map.put("name", item.getName());
+                    map.put("city", item.getCity());
+                    map.put("province", item.getProvince());
+                    map.put("level", item.getLevel());
+                    map.put("category", item.getCategory());
+                    map.put("description", item.getDescription());
+                    map.put("openTime", item.getOpenTime());
+                    map.put("ticketPrice", item.getTicketPrice());
+                    map.put("latitude", item.getLatitude());
+                    map.put("longitude", item.getLongitude());
+                    map.put("coverImage", item.getCoverImage());
+                    map.put("address", item.getAddress());
+                    map.put("rating", item.getRating());
+                    map.put("heat", item.getHeat());
+                    map.put("distanceKm", Math.round(distance * 100D) / 100D);
+                    return map;
+                })
+                .filter(item -> ((Double) item.get("distanceKm")) <= safeRadius)
+                .sorted(java.util.Comparator.comparingDouble(item -> (Double) item.get("distanceKm")))
+                .limit(safeLimit)
+                .collect(Collectors.toList());
+
+        for (Map<String, Object> item : result) {
+            Object cover = item.get("coverImage");
+            if (cover != null && StringUtils.hasText(cover.toString())) {
+                item.put("coverImageSigned", fileStorageService.signedUrl(cover.toString()));
+            }
+        }
+        return result;
+    }
+
+    /** Haversine 球面距离（公里） */
+    private double distanceKm(double lat1, double lng1, double lat2, double lng2) {
+        double earthRadius = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
     public Attraction create(Attraction attraction) {

@@ -56,6 +56,16 @@ jwt:
   secret: ${JWT_SECRET:mxyxy-demo-dev-secret-please-change-in-production-2026}
   expire-hours: 12
 
+# 【安全加固】公网/内网穿透暴露时请保持以下默认：
+#   - api-docs.public=false：接口文档仅管理员可见，避免被扫描器拿到全部接口清单
+#   - register.invite-code 非空：注册需携带邀请码，可把码告诉好友，挡掉陌生注册
+#   本地调试想看 Swagger 时，可临时把 api-docs.public 设为 true
+app:
+  api-docs:
+    public: false
+  register:
+    invite-code: ""
+
 knife4j:
   enable: true
   setting:

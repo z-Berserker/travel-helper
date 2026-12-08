@@ -41,8 +41,11 @@ public class AttractionController {
             @RequestParam(required = false) String level,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice) {
-        return Result.ok(attractionService.page(page, size, keyword, city, province, level, category, minPrice, maxPrice));
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortOrder) {
+        return Result.ok(attractionService.page(page, size, keyword, city, province, level, category,
+                minPrice, maxPrice, sortBy, sortOrder));
     }
 
     @GetMapping("/regions")
@@ -53,6 +56,18 @@ public class AttractionController {
     @GetMapping("/stats")
     public Result<Map<String, Object>> stats() {
         return Result.ok(attractionService.stats());
+    }
+
+    /**
+     * 附近景区（GPS 围栏）：按距离排序返回指定半径内的景区。
+     */
+    @GetMapping("/nearby")
+    public Result<List<Map<String, Object>>> nearby(
+            @RequestParam double latitude,
+            @RequestParam double longitude,
+            @RequestParam(defaultValue = "5") double radiusKm,
+            @RequestParam(defaultValue = "10") int limit) {
+        return Result.ok(attractionService.nearby(latitude, longitude, radiusKm, limit));
     }
 
     @GetMapping("/{id}")

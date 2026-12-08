@@ -22,5 +22,8 @@ public record RegisterRequest(
         String confirmPassword,
 
         @Size(max = 50, message = "昵称不能超过 50 个字符")
-        String nickname) {
+        String nickname,
+
+        @Size(max = 64, message = "邀请码长度不正确")
+        String inviteCode) {
 }

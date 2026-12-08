@@ -12,6 +12,7 @@ import com.wenlv.module.user.mapper.LoginLogMapper;
 import com.wenlv.security.JwtUtil;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -35,21 +36,31 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final CacheService cacheService;
+    /** 注册邀请码：非空时要求注册必须携带正确邀请码，用于公网演示挡掉陌生注册 */
+    private final String registerInviteCode;
 
     public AuthService(UserService userService,
                        LoginLogMapper loginLogMapper,
                        PasswordEncoder passwordEncoder,
                        JwtUtil jwtUtil,
-                       CacheService cacheService) {
+                       CacheService cacheService,
+                       @Value("${app.register.invite-code:}") String registerInviteCode) {
         this.userService = userService;
         this.loginLogMapper = loginLogMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.cacheService = cacheService;
+        this.registerInviteCode = registerInviteCode;
     }
 
     public LoginResponse login(LoginRequest request, HttpServletRequest httpRequest) {
         User user = userService.findByUsername(request.username());
+        if (user == null) {
+            // 防"用户名枚举"时间侧信道：用户不存在时也对虚拟哈希做一次 BCrypt 校验，
+            // 保证"用户不存在"与"密码错误"的响应耗时一致
+            passwordEncoder.matches(request.password(),
+                    "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy");
+        }
         if (user == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
             saveLog(user, request.username(), false, "用户名或密码错误", httpRequest);
             throw new BusinessException(1001, "用户名或密码错误");
@@ -68,6 +79,12 @@ public class AuthService {
     }
 
     public LoginResponse register(RegisterRequest request) {
+        if (StringUtils.hasText(registerInviteCode)) {
+            String provided = request.inviteCode() == null ? "" : request.inviteCode().trim();
+            if (!registerInviteCode.equals(provided)) {
+                throw new BusinessException(403, "注册邀请码错误，请联系管理员获取");
+            }
+        }
         if (!request.password().equals(request.confirmPassword())) {
             throw new BusinessException(400, "两次输入的密码不一致");
         }

@@ -50,7 +50,7 @@ export interface HotelDetail {
 }
 
 /** 性价比推荐排行 */
-export function recommend(params: { city?: string; keyword?: string; limit?: number }) {
+export function recommend(params: { city?: string; cities?: string; keyword?: string; limit?: number }) {
   return request.get<unknown, ApiResult<Hotel[]>>('/hotels/recommend', { params })
 }
 
@@ -64,6 +64,8 @@ export function listHotels(params: {
   page?: number
   size?: number
   city?: string
+  /** 逗号分隔的城市集合：选省份时由前端展开为全省城市 */
+  cities?: string
   keyword?: string
   minPrice?: number
   maxPrice?: number

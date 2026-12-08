@@ -1,0 +1,715 @@
+/* ============================================================
+   视觉强化层 · textures.css
+   承载四维度中的「图案与纹理 / 图像与插画 / 形态与质感」，
+   由 html.deco-* 装饰器类与 data-material / data-icon-style 等属性驱动。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1. 全局纹理叠加层（可感知但不干扰内容）
+   ------------------------------------------------------------ */
+html[class*='deco-'] #app {
+  position: relative;
+  isolation: isolate;
+}
+
+html[class*='deco-'] #app > * {
+  position: relative;
+  z-index: 1;
+}
+
+html[class*='deco-'] #app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--wenlv-texture-opacity, 0.1);
+  background-repeat: repeat;
+  background-size: var(--wenlv-texture-size, 24px) var(--wenlv-texture-size, 24px);
+  transition: opacity 0.3s ease;
+}
+
+/* 糖果卡通：彩色波点 + 贴纸感 */
+html.deco-cartoon-outline #app::before {
+  background-image:
+    radial-gradient(circle at 10px 10px, rgba(255, 122, 69, 0.55) 3px, transparent 3.5px),
+    radial-gradient(circle at 30px 30px, rgba(78, 205, 196, 0.45) 2.5px, transparent 3px);
+  background-size: 40px 40px, 40px 40px;
+  background-position: 0 0, 20px 20px;
+}
+
+/* 机甲纪元：金属拉丝 + 装甲分割线 */
+html.deco-mecha-cut-corner #app::before {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(255, 106, 0, 0.16) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(45deg, rgba(255, 106, 0, 0.08) 0 2px, transparent 2px 14px);
+  background-size: auto, 48px 48px, 48px 48px;
+}
+
+/* 未来霓虹：网格 + 双色光晕 */
+html.deco-neon-glow #app::before {
+  background-image:
+    linear-gradient(rgba(0, 229, 255, 0.15) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.15) 1px, transparent 1px),
+    radial-gradient(60% 50% at 15% 10%, rgba(124, 58, 237, 0.3), transparent 62%),
+    radial-gradient(50% 45% at 90% 85%, rgba(0, 229, 255, 0.26), transparent 62%);
+  background-size: 42px 42px, 42px 42px, 100% 100%, 100% 100%;
+}
+
+/* 复古像素：块状像素网格 */
+html.deco-pixel-block #app::before {
+  background-image:
+    linear-gradient(rgba(255, 217, 61, 0.16) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255, 217, 61, 0.16) 2px, transparent 2px);
+  background-size: calc(var(--wenlv-texture-scale, 4px) * 4) calc(var(--wenlv-texture-scale, 4px) * 4);
+}
+
+/* 水墨古韵：纸纹 + 淡墨晕染 */
+html.deco-ink-paper #app::before {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(86, 107, 99, 0.12) 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 18% 12%, rgba(86, 107, 99, 0.18), transparent 55%),
+    radial-gradient(ellipse at 85% 80%, rgba(45, 42, 35, 0.1), transparent 60%);
+  background-size: auto, 100% 100%, 100% 100%;
+}
+
+/* ------------------------------------------------------------
+   2. 图像与插画差异化（图片滤镜 + 图标形态）
+   ------------------------------------------------------------ */
+html.deco-cartoon-outline img:not([src*='icon-app']) {
+  filter: saturate(1.4) contrast(1.08);
+}
+
+html.deco-mecha-cut-corner img:not([src*='icon-app']) {
+  filter: grayscale(0.35) contrast(1.18) brightness(0.92);
+}
+
+html.deco-neon-glow img:not([src*='icon-app']) {
+  filter: saturate(1.5) contrast(1.12) brightness(1.03) drop-shadow(0 0 10px rgba(0, 229, 255, 0.25));
+}
+
+html.deco-pixel-block img:not([src*='icon-app']) {
+  image-rendering: pixelated;
+  filter: contrast(1.15) saturate(0.85);
+}
+
+html.deco-ink-paper img:not([src*='icon-app']) {
+  filter: saturate(0.55) sepia(0.18) contrast(0.95);
+}
+
+html[data-material='pixel'] .el-image img {
+  border-radius: 0 !important;
+  border: 2px solid var(--wenlv-border);
+}
+
+html.deco-cartoon-outline .el-image img {
+  border-radius: 14px !important;
+  border: 2px solid #2b2b2b;
+}
+
+html.deco-mecha-cut-corner .el-image img {
+  border-radius: 0 !important;
+  border: 1px solid rgba(255, 106, 0, 0.4);
+}
+
+html.deco-neon-glow .el-image img {
+  border-radius: 6px !important;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.18);
+}
+
+/* 图标风格由定义中的 IconStyle 驱动 */
+html[data-icon-style='rounded'] .el-icon {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--wenlv-primary) 10%, transparent);
+}
+
+html[data-icon-style='geometric'] .el-icon {
+  transform: skewX(-4deg);
+}
+
+html[data-icon-style='line'] .el-icon {
+  opacity: 0.72;
+}
+
+html[data-icon-style='glow'] .el-icon {
+  filter: drop-shadow(0 0 5px var(--wenlv-primary));
+}
+
+html[data-icon-style='pixel'] .el-icon {
+  filter: contrast(1.4) saturate(0.7);
+}
+
+html[data-icon-style='classic'] .el-icon {
+  filter: sepia(0.35);
+}
+
+/* ------------------------------------------------------------
+   3. 形态与质感（字体 / 圆角 / 边框 / 阴影 / 材质）
+   ------------------------------------------------------------ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.page-title,
+.brand-text,
+.crumb,
+.el-dialog__title,
+.el-drawer__title,
+.el-message-box__title {
+  font-family: var(--wenlv-heading-font, inherit);
+}
+
+.el-button,
+.el-menu-item,
+.el-input__inner,
+.el-textarea__inner,
+.el-select__selected-item,
+.el-table th.el-table__cell,
+.el-tag,
+.el-pagination,
+.el-form-item__label {
+  font-family: var(--wenlv-font-family, inherit);
+}
+
+.el-button {
+  border-radius: var(--wenlv-radius, 10px);
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  border-radius: var(--wenlv-radius, 10px);
+}
+
+.el-tag {
+  border-radius: calc(var(--wenlv-radius, 10px) / 2);
+}
+
+.el-card,
+.el-dialog,
+.el-drawer,
+.el-message-box,
+.el-popover {
+  border-radius: var(--wenlv-radius, 10px);
+}
+
+.login-card,
+.register-card {
+  border-radius: calc(var(--wenlv-radius, 12px) * 1.15);
+}
+
+.page-card,
+.stat-card,
+.session-panel,
+.chat-panel,
+.login-card,
+.register-card,
+.chart-card {
+  border-width: var(--wenlv-border-width, 1px);
+  border-style: solid;
+  border-color: var(--wenlv-border, var(--wenlv-border-weak));
+  box-shadow: var(--wenlv-card-shadow, var(--wenlv-shadow));
+}
+
+html[data-border-style='inner-glow'] .el-input__wrapper:focus-within,
+html[data-border-style='inner-glow'] .el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--wenlv-primary), inset 0 0 14px color-mix(in srgb, var(--wenlv-primary) 22%, transparent);
+}
+
+html[data-shadow-style='glow'] .el-button--primary,
+html[data-shadow-style='glow'] .el-tag {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--wenlv-primary) 35%, transparent);
+}
+
+/* 材质感 */
+html[data-material='glass'] .page-card,
+html[data-material='glass'] .stat-card,
+html[data-material='glass'] .session-panel,
+html[data-material='glass'] .chat-panel,
+html[data-material='glass'] .login-card,
+html[data-material='glass'] .register-card {
+  background: color-mix(in srgb, var(--wenlv-card-bg) 78%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+html[data-material='metal'] .page-card,
+html[data-material='metal'] .stat-card,
+html[data-material='metal'] .session-panel,
+html[data-material='metal'] .chat-panel {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.045) 0 2px,
+    transparent 2px 6px
+  );
+  border-color: rgba(255, 106, 0, 0.35);
+}
+
+html[data-material='paper'] .page-card,
+html[data-material='paper'] .stat-card,
+html[data-material='paper'] .session-panel,
+html[data-material='paper'] .chat-panel,
+html[data-material='paper'] .login-card,
+html[data-material='paper'] .register-card {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(120, 110, 90, 0.04) 0 1px,
+    transparent 1px 4px
+  );
+}
+
+html[data-material='pixel'] .page-card,
+html[data-material='pixel'] .stat-card,
+html[data-material='pixel'] .session-panel,
+html[data-material='pixel'] .chat-panel {
+  background-image: conic-gradient(
+    from 0deg at 0 0,
+    rgba(255, 255, 255, 0.035) 0 25%,
+    transparent 0 50%,
+    rgba(255, 255, 255, 0.035) 0 75%,
+    transparent 0
+  );
+  background-size: 16px 16px;
+}
+
+/* ------------------------------------------------------------
+   4. 全局组件风格化 · 侧边栏 / 顶栏 / 表格 / 表单 / 浮层 / 标签
+   ------------------------------------------------------------ */
+/* ---- 糖果卡通 ---- */
+html.deco-cartoon-outline .sidebar,
+html.deco-cartoon-outline .header {
+  border-color: #2b2b2b;
+}
+
+html.deco-cartoon-outline .sidebar {
+  border-right-width: 3px;
+}
+
+html.deco-cartoon-outline .header {
+  border-bottom-width: 3px;
+}
+
+html.deco-cartoon-outline .brand {
+  border-bottom: 3px dashed #2b2b2b;
+}
+
+html.deco-cartoon-outline .brand-text {
+  text-shadow: 2px 2px 0 #ffd93d;
+}
+
+html.deco-cartoon-outline .el-table {
+  border: 2px solid #2b2b2b;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 4px 4px 0 rgba(43, 43, 43, 0.5);
+}
+
+html.deco-cartoon-outline .el-table th.el-table__cell {
+  background: #fff3d9 !important;
+  color: #3d2b1f;
+  font-weight: 700;
+}
+
+html.deco-cartoon-outline .el-input__wrapper,
+html.deco-cartoon-outline .el-textarea__inner,
+html.deco-cartoon-outline .el-select__wrapper {
+  border: 2px solid #2b2b2b;
+  box-shadow: 2px 2px 0 #2b2b2b;
+}
+
+html.deco-cartoon-outline .el-dialog,
+html.deco-cartoon-outline .el-drawer,
+html.deco-cartoon-outline .el-message-box {
+  border: 3px solid #2b2b2b;
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 rgba(43, 43, 43, 0.85);
+}
+
+html.deco-cartoon-outline .el-tag {
+  border: 2px solid #2b2b2b;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+html.deco-cartoon-outline .el-pagination button,
+html.deco-cartoon-outline .el-pager li {
+  border: 2px solid #2b2b2b;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #2b2b2b;
+}
+
+html.deco-cartoon-outline .el-empty {
+  border: 2px dashed #2b2b2b;
+  border-radius: 16px;
+}
+
+/* ---- 机甲纪元 ---- */
+html.deco-mecha-cut-corner .sidebar {
+  border-right: 1px solid rgba(255, 106, 0, 0.45);
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.025) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+html.deco-mecha-cut-corner .header {
+  border-bottom: 1px solid rgba(255, 106, 0, 0.45);
+}
+
+html.deco-mecha-cut-corner .brand {
+  border-bottom: 1px solid rgba(255, 106, 0, 0.35);
+}
+
+html.deco-mecha-cut-corner .brand-text {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #ff6a00;
+}
+
+html.deco-mecha-cut-corner .el-table {
+  border: 1px solid rgba(255, 106, 0, 0.35);
+  border-radius: 0;
+}
+
+html.deco-mecha-cut-corner .el-table th.el-table__cell {
+  background: rgba(255, 106, 0, 0.08) !important;
+  color: #ffb020;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+html.deco-mecha-cut-corner .el-input__wrapper,
+html.deco-mecha-cut-corner .el-textarea__inner,
+html.deco-mecha-cut-corner .el-select__wrapper {
+  border-radius: 2px;
+  border: 1px solid rgba(255, 106, 0, 0.4);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+html.deco-mecha-cut-corner .el-dialog,
+html.deco-mecha-cut-corner .el-drawer,
+html.deco-mecha-cut-corner .el-message-box {
+  border-radius: 0;
+  border: 1px solid rgba(255, 106, 0, 0.45);
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+}
+
+html.deco-mecha-cut-corner .el-tag {
+  border-radius: 0;
+  border: 1px solid rgba(255, 106, 0, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+html.deco-mecha-cut-corner .el-pagination button,
+html.deco-mecha-cut-corner .el-pager li {
+  border-radius: 0;
+  border: 1px solid rgba(255, 106, 0, 0.35);
+}
+
+/* ---- 未来霓虹 ---- */
+html.deco-neon-glow .sidebar {
+  border-right: 1px solid rgba(0, 229, 255, 0.28);
+  box-shadow: 4px 0 24px rgba(0, 229, 255, 0.08);
+}
+
+html.deco-neon-glow .header {
+  border-bottom: 1px solid rgba(0, 229, 255, 0.25);
+  box-shadow: 0 4px 20px rgba(0, 229, 255, 0.06);
+}
+
+html.deco-neon-glow .brand-text {
+  text-shadow: 0 0 16px rgba(0, 229, 255, 0.6);
+}
+
+html.deco-neon-glow .el-table {
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.1);
+}
+
+html.deco-neon-glow .el-table th.el-table__cell {
+  background: rgba(0, 229, 255, 0.08) !important;
+  color: #00e5ff;
+}
+
+html.deco-neon-glow .el-input__wrapper,
+html.deco-neon-glow .el-textarea__inner,
+html.deco-neon-glow .el-select__wrapper {
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  box-shadow: inset 0 0 12px rgba(0, 229, 255, 0.08);
+}
+
+html.deco-neon-glow .el-input__wrapper.is-focus,
+html.deco-neon-glow .el-input__wrapper:focus-within {
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+}
+
+html.deco-neon-glow .el-dialog,
+html.deco-neon-glow .el-drawer,
+html.deco-neon-glow .el-message-box {
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  box-shadow: 0 0 30px rgba(0, 229, 255, 0.15), inset 0 0 50px rgba(124, 58, 237, 0.06);
+}
+
+html.deco-neon-glow .el-tag {
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
+}
+
+html.deco-neon-glow .el-pagination button,
+html.deco-neon-glow .el-pager li {
+  border: 1px solid rgba(0, 229, 255, 0.25);
+}
+
+/* ---- 复古像素 ---- */
+html.deco-pixel-block .sidebar {
+  border-right: 3px solid #4a4b6d;
+}
+
+html.deco-pixel-block .header {
+  border-bottom: 3px solid #4a4b6d;
+}
+
+html.deco-pixel-block .brand-text {
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+html.deco-pixel-block .el-table {
+  border: 3px solid #4a4b6d;
+  border-radius: 0;
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.4);
+}
+
+html.deco-pixel-block .el-table th.el-table__cell {
+  background: #2b2c47 !important;
+  letter-spacing: 1px;
+}
+
+html.deco-pixel-block .el-input__wrapper,
+html.deco-pixel-block .el-textarea__inner,
+html.deco-pixel-block .el-select__wrapper {
+  border-radius: 0 !important;
+  border: 2px solid #4a4b6d;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+html.deco-pixel-block .el-dialog,
+html.deco-pixel-block .el-drawer,
+html.deco-pixel-block .el-message-box {
+  border-radius: 0 !important;
+  border: 3px solid #4a4b6d;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5);
+}
+
+html.deco-pixel-block .el-tag {
+  border-radius: 0;
+  border: 2px solid #4a4b6d;
+}
+
+html.deco-pixel-block .el-pagination button,
+html.deco-pixel-block .el-pager li {
+  border-radius: 0;
+  border: 2px solid #4a4b6d;
+}
+
+/* ---- 水墨古韵 ---- */
+html.deco-ink-paper .sidebar {
+  border-right: 1px solid #d8d2c4;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(120, 110, 90, 0.035) 0 1px,
+    transparent 1px 5px
+  );
+}
+
+html.deco-ink-paper .brand {
+  border-bottom: 1px solid #d8d2c4;
+}
+
+html.deco-ink-paper .el-table th.el-table__cell {
+  background: #f4f1e9 !important;
+  font-family: var(--wenlv-heading-font);
+}
+
+html.deco-ink-paper .el-input__wrapper,
+html.deco-ink-paper .el-textarea__inner,
+html.deco-ink-paper .el-select__wrapper {
+  background: #fffdf8;
+}
+
+html.deco-ink-paper .el-dialog,
+html.deco-ink-paper .el-drawer,
+html.deco-ink-paper .el-message-box {
+  border: 1px solid #d8d2c4;
+  box-shadow: 0 14px 36px rgba(70, 62, 48, 0.14);
+}
+
+/* ------------------------------------------------------------
+   5. 登录 / 注册页特色装饰
+   ------------------------------------------------------------ */
+.login-page,
+.register-page {
+  transition: background 0.3s ease;
+}
+
+html[class*='deco-'] .login-page .login-card,
+html[class*='deco-'] .register-page .register-card {
+  position: relative;
+  z-index: 1;
+}
+
+html[class*='deco-'] .login-page::before,
+html[class*='deco-'] .register-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.55;
+}
+
+html.deco-cartoon-outline .login-page::before,
+html.deco-cartoon-outline .register-page::before {
+  background-image:
+    radial-gradient(circle at 16% 18%, rgba(255, 122, 69, 0.28) 0 56px, transparent 57px),
+    radial-gradient(circle at 84% 76%, rgba(78, 205, 196, 0.24) 0 76px, transparent 77px),
+    radial-gradient(circle at 78% 16%, rgba(255, 217, 61, 0.2) 0 34px, transparent 35px);
+}
+
+html.deco-cartoon-outline .login-card,
+html.deco-cartoon-outline .register-card {
+  border: 3px solid #2b2b2b !important;
+  border-radius: 22px !important;
+  box-shadow: 8px 8px 0 #2b2b2b !important;
+}
+
+html.deco-mecha-cut-corner .login-page::before,
+html.deco-mecha-cut-corner .register-page::before {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255, 106, 0, 0.16) 0 12px, transparent 12px 24px),
+    radial-gradient(40% 30% at 10% 90%, rgba(255, 106, 0, 0.14), transparent 70%);
+  background-size: 260px 260px, 100% 100%;
+  opacity: 0.35;
+}
+
+html.deco-mecha-cut-corner .login-card,
+html.deco-mecha-cut-corner .register-card {
+  border: 1px solid rgba(255, 106, 0, 0.5) !important;
+  border-radius: 0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 36px rgba(0, 0, 0, 0.55) !important;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+}
+
+html.deco-neon-glow .login-page::before,
+html.deco-neon-glow .register-page::before {
+  background-image:
+    radial-gradient(circle at 20% 25%, rgba(0, 229, 255, 0.2), transparent 42%),
+    radial-gradient(circle at 80% 75%, rgba(124, 58, 237, 0.24), transparent 46%),
+    linear-gradient(rgba(0, 229, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+}
+
+html.deco-neon-glow .login-card,
+html.deco-neon-glow .register-card {
+  border: 1px solid rgba(0, 229, 255, 0.35) !important;
+  box-shadow: 0 0 34px rgba(0, 229, 255, 0.18), inset 0 0 60px rgba(124, 58, 237, 0.08) !important;
+  background: color-mix(in srgb, var(--wenlv-card-bg) 88%, transparent) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+html.deco-pixel-block .login-page::before,
+html.deco-pixel-block .register-page::before {
+  background-image:
+    linear-gradient(rgba(255, 217, 61, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 217, 61, 0.12) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+
+html.deco-pixel-block .login-card,
+html.deco-pixel-block .register-card {
+  border: 3px solid #4a4b6d !important;
+  border-radius: 0 !important;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+html.deco-ink-paper .login-page::before,
+html.deco-ink-paper .register-page::before {
+  background-image:
+    radial-gradient(ellipse at 25% 20%, rgba(86, 107, 99, 0.16), transparent 55%),
+    radial-gradient(ellipse at 80% 85%, rgba(45, 42, 35, 0.1), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(120, 110, 90, 0.05) 0 1px, transparent 1px 5px);
+}
+
+html.deco-ink-paper .login-card,
+html.deco-ink-paper .register-card {
+  border: 1px solid #d8d2c4 !important;
+  box-shadow: 0 14px 38px rgba(70, 62, 48, 0.14) !important;
+}
+
+html.deco-cartoon-outline .brand-block h1 {
+  text-shadow: 2px 2px 0 #ffd93d;
+}
+
+html.deco-mecha-cut-corner .brand-block h1 {
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: #ff6a00;
+}
+
+html.deco-neon-glow .brand-block h1 {
+  text-shadow: 0 0 18px rgba(0, 229, 255, 0.65);
+}
+
+html.deco-pixel-block .brand-block h1 {
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+html.deco-ink-paper .brand-block h1 {
+  font-family: var(--wenlv-heading-font);
+  letter-spacing: 4px;
+}
+
+/* ------------------------------------------------------------
+   6. 切换过渡与图表容器
+   ------------------------------------------------------------ */
+body,
+.page-card,
+.stat-card,
+.session-panel,
+.chat-panel,
+.chart-card,
+.login-card,
+.register-card,
+.sidebar,
+.header,
+.el-button,
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper,
+.el-tag,
+.el-dialog,
+.el-drawer {
+  transition:
+    background-color 0.28s ease,
+    background-image 0.28s ease,
+    color 0.28s ease,
+    border-color 0.28s ease,
+    border-radius 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+html[class*='deco-'] .chart-card {
+  border-width: var(--wenlv-border-width, 1px);
+  border-style: solid;
+  border-color: var(--wenlv-border, var(--wenlv-border-weak));
+  box-shadow: var(--wenlv-card-shadow, var(--wenlv-shadow));
+}

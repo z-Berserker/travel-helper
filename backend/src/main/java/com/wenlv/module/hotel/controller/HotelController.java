@@ -34,13 +34,14 @@ public class HotelController {
         this.hotelService = hotelService;
     }
 
-    /** 性价比推荐排行 */
+    /** 性价比推荐排行（cities：逗号分隔城市集合，选省份时由前端展开） */
     @GetMapping("/recommend")
     public Result<List<Hotel>> recommend(
             @RequestParam(required = false) String city,
+            @RequestParam(required = false) String cities,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "10") Integer limit) {
-        return Result.ok(hotelService.recommend(city, keyword, limit));
+        return Result.ok(hotelService.recommend(city, cities, keyword, limit));
     }
 
     /** 有酒店的城市列表 */
@@ -49,16 +50,17 @@ public class HotelController {
         return Result.ok(hotelService.cities());
     }
 
-    /** 分页查询酒店 */
+    /** 分页查询酒店（cities：逗号分隔的城市集合，用于“选省份=查全省”场景） */
     @GetMapping
     public Result<PageResult<Hotel>> page(
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String city,
+            @RequestParam(required = false) String cities,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice) {
-        return Result.ok(hotelService.page(page, size, city, keyword, minPrice, maxPrice));
+        return Result.ok(hotelService.page(page, size, city, cities, keyword, minPrice, maxPrice));
     }
 
     /** 酒店详情（含价格日历30天 + 评论列表） */
