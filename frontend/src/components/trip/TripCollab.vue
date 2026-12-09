@@ -287,10 +287,32 @@
     <div v-if="activeTab === 'plan'" class="plan-page">
       <div class="plan-page-tip">协商好了就在这里看成果：AI 行程计划、行程地图、目的地实况会随最新候选安排自动更新；要手动重排请回协作页点「✦ AI 重新规划」。</div>
 
-      <!-- AI 行程计划：保存线路时写入的 AI 原文（第一天该干嘛第二天该干嘛） -->
+      <!-- AI 行程计划：黑字下拉条分章节展示（与协作页折叠条同款交互） -->
       <div v-if="trip.planMarkdown" class="col-card">
-        <div class="col-title">📋 AI 行程计划（第一天该干嘛第二天该干嘛）</div>
-        <MarkdownView :text="trip.planMarkdown" compact />
+        <div class="col-title">📋 AI 行程计划（下拉展开各章节）</div>
+        <template v-if="planSections.length">
+          <div v-for="sec in planSections" :key="'page-' + sec.title" class="plan-section">
+            <button type="button" class="plan-section-head" @click="toggleSection('page-' + sec.title)">
+              <span>{{ sec.title }}</span>
+              <span class="pc-chevron" :class="{ open: expandedSections['page-' + sec.title] }">▾</span>
+            </button>
+            <div v-show="expandedSections['page-' + sec.title]" class="plan-section-body">
+              <template v-if="sec.children.length">
+                <div v-for="child in sec.children" :key="'page-' + sec.title + child.title" class="plan-subsection">
+                  <button type="button" class="plan-subsection-head" @click="toggleChild('page-' + sec.title + child.title)">
+                    <span>{{ child.title }}</span>
+                    <span class="pc-chevron" :class="{ open: expandedChildren['page-' + sec.title + child.title] }">▾</span>
+                  </button>
+                  <div v-show="expandedChildren['page-' + sec.title + child.title]" class="plan-subsection-body">
+                    <MarkdownView :text="child.body" compact />
+                  </div>
+                </div>
+              </template>
+              <MarkdownView v-else :text="sec.body" compact />
+            </div>
+          </div>
+        </template>
+        <MarkdownView v-else :text="trip.planMarkdown" compact />
       </div>
       <div v-else class="col-card">
         <div class="col-title">📋 AI 行程计划</div>
