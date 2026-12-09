@@ -14,6 +14,10 @@ const stripOrigin = (proxy: any) => {
 
 export default defineConfig({
   plugins: [vue()],
+  // 构建时间戳注入前端，页头可见——用于肉眼分辨浏览器缓存的新旧版本
+  define: {
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC')
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

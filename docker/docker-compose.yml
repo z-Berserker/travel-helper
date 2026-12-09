@@ -48,13 +48,16 @@ services:
         condition: service_healthy
 
   frontend:
-    build:
-      context: ..
-      dockerfile: docker/frontend.Dockerfile
+    # 直接挂载宿主机 dist：前端更新只需 npm run build 后 up -d，绕开 Docker 镜像构建缓存
+    image: nginx:alpine
     container_name: wenlv-frontend
     restart: unless-stopped
     ports:
       - "8081:80"
+    volumes:
+      # 相对路径基于 compose 文件所在目录（docker/）
+      - ../frontend/dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
 

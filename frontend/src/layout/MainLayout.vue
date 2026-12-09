@@ -18,6 +18,7 @@
         <el-menu-item v-if="isAdmin" index="/users">{{ t('menu.users') }}</el-menu-item>
         <el-menu-item index="/profile">{{ t('menu.profile') }}</el-menu-item>
       </el-menu>
+      <div class="build-tag" :title="buildTime">build {{ buildTime.slice(5, 16) }}</div>
     </el-aside>
 
     <!-- 手机端抽屉侧栏 -->
@@ -98,6 +99,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const isAdmin = computed(() => (auth.user?.roles || []).includes('ADMIN'))
+const buildTime = __BUILD_TIME__
 
 const activeMenu = computed(() => {
   if (route.path.startsWith('/attractions')) {
@@ -249,6 +251,15 @@ watch(locale, () => { /* currentTitle 由 computed 自动重算 */ })
   background: var(--wenlv-active-bg);
   color: var(--wenlv-primary);
   font-weight: 600;
+}
+
+.build-tag {
+  margin-top: auto;
+  padding: 10px 20px;
+  font-size: 10px;
+  color: var(--wenlv-muted);
+  opacity: 0.7;
+  border-top: 1px dashed var(--wenlv-border);
 }
 
 .header {
