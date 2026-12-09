@@ -50,6 +50,9 @@ backend/.start-detached.cmd
 # 本机 AI 助手工作目录（个人笔记，不共享）
 .workbuddy/
 
+# 本地部署测试产物（运行时生成）
+.auto-deploy/
+
 # 代码艺术工具目录
 .arts/
 .codeartsdoer/
