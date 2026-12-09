@@ -1,3 +1,5 @@
+import { getCtripLink } from '@/api/hotel'
+
 /**
  * 构建携程酒店跳转 URL。
  *
@@ -22,6 +24,36 @@ export function buildCtripUrl(hotel: { name: string; city?: string; meituanUrl?:
   // 搜索列表页又不认 keyword，拼假链接只会更乱——退到携程酒店频道首页。
   // 正解是跑 scripts/fetch_ctrip_db.js 反查 hotelId 写库，跳详情页直链。
   return 'https://hotels.ctrip.com/'
+}
+
+/**
+ * 打开携程酒店页（实时反查版，根治存量 ctrip_id 与酒店名称错位的问题）。
+ * 流程：同步先开占位标签页（防弹窗拦截）→ 调后端 /hotels/{id}/ctrip-link
+ * 按酒店名+城市实时匹配携程 hotelId → 占位页重定向到准确详情页。
+ * 后端未匹配到时降级退回本地 meituanUrl 直链。
+ */
+export async function openCtripLink(hotel: { id: number; name: string; city?: string; meituanUrl?: string }): Promise<void> {
+  // 同步开占位窗：异步反查后再 open 会被浏览器弹窗拦截
+  const win = window.open('', '_blank')
+  const fallback = buildCtripUrl(hotel)
+  try {
+    const res = await getCtripLink(hotel.id)
+    const url = res.data?.url || fallback
+    if (win) {
+      win.location.href = url
+      win.opener = null
+    } else {
+      window.location.href = url
+    }
+  } catch {
+    // 反查接口异常：退回本地直链
+    if (win) {
+      win.location.href = fallback
+      win.opener = null
+    } else {
+      window.location.href = fallback
+    }
+  }
 }
 
 /** 判断后端链接是否为携程酒店详情页；是则返回规范化的短链，否则 null */

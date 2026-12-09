@@ -407,7 +407,7 @@ import BaiduMap, { type PhotoMarker, type RoutePlace } from '@/components/trip/B
 import CulturePopup from '@/components/trip/CulturePopup.vue'
 import CrowdPanel from '@/views/attraction/CrowdPanel.vue'
 import { recommend, type Hotel } from '@/api/hotel'
-import { buildCtripUrl } from '@/utils/ctrip'
+import { openCtripLink } from '@/utils/ctrip'
 import { getCurrentCrowd } from '@/api/crowd'
 import { pageAttractions, type Attraction } from '@/api/attraction'
 import { chatStream } from '@/api/ai'
@@ -534,7 +534,7 @@ async function loadHotels() {
   } catch { hotelList.value = [] } finally { hotelLoading.value = false }
 }
 function bookHotel(h: Hotel) {
-  window.open(buildCtripUrl(h), '_blank', 'noopener')
+  void openCtripLink(h)
 }
 
 /** 目的地实时天气/人流摘要（来自景区实时人流接口，随所选景区刷新） */

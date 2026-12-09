@@ -95,3 +95,8 @@ export function listReviews(id: number) {
 export function addReview(id: number, data: { userName: string; rating: number; content: string }) {
   return request.post<unknown, ApiResult<HotelReview>>(`/hotels/${id}/reviews`, data)
 }
+
+/** 实时反查携程详情页直链（后端按名称+城市调携程联想接口匹配，结果缓存） */
+export function getCtripLink(id: number) {
+  return request.get<unknown, ApiResult<{ url: string }>>(`/hotels/${id}/ctrip-link`)
+}

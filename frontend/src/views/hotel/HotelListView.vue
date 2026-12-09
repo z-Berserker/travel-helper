@@ -115,7 +115,7 @@ import { ElMessage } from 'element-plus'
 import { Location } from '@element-plus/icons-vue'
 import { listHotels, recommend, type Hotel } from '@/api/hotel'
 import { FULL_REGIONS } from '@/utils/regions-full'
-import { buildCtripUrl } from '@/utils/ctrip'
+import { openCtripLink } from '@/utils/ctrip'
 
 const router = useRouter()
 /** 级联选中值：['山西'] = 全省；['山西','太原'] = 城市；[] = 不筛选 */
@@ -197,15 +197,7 @@ function onHotelPick(item: { value: string }) { keyword.value = item.value; relo
 function resetFilter() { regionValue.value = []; keyword.value = ''; priceRange.value = ''; reload() }
 function rankClass(idx: number) { return idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : '' }
 function goCtrip(h: Hotel) {
-  const url = buildCtripUrl(h)
-  // 注意：window.open 带 'noopener' 特性串时返回值恒为 null，不能用来判断是否被拦截
-  const win = window.open(url, '_blank')
-  if (win) {
-    win.opener = null // 手动断开 opener 引用，等效 noopener
-  } else {
-    // 浏览器真正拦截弹窗时直接当前页跳转兜底
-    window.location.href = url
-  }
+  void openCtripLink(h)
 }
 function goDetail(id: number) { router.push(`/hotels/${id}`) }
 
