@@ -193,10 +193,31 @@
             <span class="pc-chevron" :class="{ open: planDetailExpanded }">▾</span>
           </button>
           <div v-show="planDetailExpanded" class="plan-collapse-body">
-            <template v-if="trip.planMarkdown">
+            <template v-if="planSections.length">
+              <div v-for="sec in planSections" :key="sec.title" class="plan-section">
+                <button type="button" class="plan-section-head" @click="toggleSection(sec.title)">
+                  <span>{{ sec.title }}</span>
+                  <span class="pc-chevron" :class="{ open: expandedSections[sec.title] }">▾</span>
+                </button>
+                <div v-show="expandedSections[sec.title]" class="plan-section-body">
+                  <template v-if="sec.children.length">
+                    <div v-for="child in sec.children" :key="sec.title + child.title" class="plan-subsection">
+                      <button type="button" class="plan-subsection-head" @click="toggleChild(sec.title + child.title)">
+                        <span>{{ child.title }}</span>
+                        <span class="pc-chevron" :class="{ open: expandedChildren[sec.title + child.title] }">▾</span>
+                      </button>
+                      <div v-show="expandedChildren[sec.title + child.title]" class="plan-subsection-body">
+                        <MarkdownView :text="child.body" compact />
+                      </div>
+                    </div>
+                  </template>
+                  <MarkdownView v-else :text="sec.body" compact />
+                </div>
+              </div>
+            </template>
+            <template v-else>
               <MarkdownView :text="trip.planMarkdown" compact />
             </template>
-            <div v-else class="empty-hint small">还没有 AI 规划原文：添加候选安排后会自动生成，或点「✦ AI 重新规划」按当前候选生成</div>
           </div>
         </div>
 
@@ -604,6 +625,47 @@ const activeTab = ref<'collab' | 'plan'>('collab')
 const planExpanded = ref(false)
 /** 折叠条内「AI 行程计划」子下拉展开态（默认展开，下拉查看具体规划） */
 const planDetailExpanded = ref(true)
+
+/** AI 行程计划按「## 标题」切顶级章节、「### 标题」切子章节（如 第1天/第2天），供分段折叠渲染 */
+interface PlanSection {
+  title: string
+  body: string
+  children: { title: string; body: string }[]
+}
+const planSections = computed<PlanSection[]>(() => {
+  const md = props.trip.planMarkdown || ''
+  if (!md.trim()) return []
+  const sections: PlanSection[] = []
+  let cur: PlanSection | null = null
+  let curChild: { title: string; body: string } | null = null
+  for (const line of md.split(/\r?\n/)) {
+    if (/^##\s+/.test(line)) {
+      cur = { title: line.replace(/^##\s+/, '').trim(), body: '', children: [] }
+      sections.push(cur)
+      curChild = null
+      continue
+    }
+    if (/^###\s+/.test(line) && cur) {
+      curChild = { title: line.replace(/^###\s+/, '').trim(), body: '' }
+      cur.children.push(curChild)
+      continue
+    }
+    if (cur) {
+      if (curChild) curChild.body += line + '\n'
+      else cur.body += line + '\n'
+    }
+  }
+  return sections
+})
+/** 各章节折叠态（默认收起，点标题下拉查看） */
+const expandedSections = ref<Record<string, boolean>>({})
+const expandedChildren = ref<Record<string, boolean>>({})
+function toggleSection(key: string) {
+  expandedSections.value[key] = !expandedSections.value[key]
+}
+function toggleChild(key: string) {
+  expandedChildren.value[key] = !expandedChildren.value[key]
+}
 
 /** 把全部候选安排整理成带序号的清单文本（未分配天数，AI 重排时统一排版） */
 function buildItemsDigest(): string {
@@ -1240,6 +1302,41 @@ onDeactivated(stopPolling)
   .pc-sub { display: none; }
   .plan-collapse-body { padding: 12px 14px; }
 }
+
+/* AI 行程计划内的章节折叠（一、二、三 / 第1天·第2天·第3天）：黑字下拉条风格 */
+.plan-section {
+  border: 1px solid var(--wenlv-border-weak, #e5e7eb);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  background: var(--wenlv-card-bg);
+}
+.plan-section-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; padding: 10px 14px;
+  background: var(--wenlv-soft-bg, #f5f5f5); border: none;
+  cursor: pointer; text-align: left;
+  font-size: 14px; font-weight: 600; color: var(--wenlv-text);
+  transition: background-color .15s;
+}
+.plan-section-head:hover { background: var(--wenlv-primary-soft); }
+.plan-section-body { padding: 4px 12px 12px; }
+.plan-subsection {
+  border: 1px dashed var(--wenlv-border-weak, #d9d9d9);
+  border-radius: 8px;
+  margin: 8px 0;
+  overflow: hidden;
+}
+.plan-subsection-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; padding: 8px 12px;
+  background: transparent; border: none;
+  cursor: pointer; text-align: left;
+  font-size: 13.5px; font-weight: 600; color: var(--wenlv-text);
+  transition: background-color .15s;
+}
+.plan-subsection-head:hover { background: var(--wenlv-primary-soft); }
+.plan-subsection-body { padding: 0 12px 10px; }
 .col-items, .col-side { display: flex; flex-direction: column; gap: 18px; }
 .col-card { background: var(--wenlv-card-bg); border-radius: 12px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
 .col-title { font-size: 15px; font-weight: 600; color: var(--wenlv-text); margin-bottom: 14px; }
