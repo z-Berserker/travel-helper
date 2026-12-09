@@ -193,7 +193,7 @@
       </div>
       <div class="col-card">
         <div class="col-title">
-          🚦 目的地实况
+          🚦 目的地实况<span v-if="liveCity" class="live-city">（{{ liveCity }}）</span>
           <select v-if="cityAttractions.length" v-model="crowdId" class="crowd-select">
             <option v-for="a in cityAttractions" :key="a.id" :value="a.id">{{ a.name }}</option>
           </select>
@@ -213,7 +213,7 @@
         </div>
       </div>
       <div class="col-card">
-        <div class="col-title">🌤️ 实时天气 & 拥堵
+        <div class="col-title">🌤️ 实时天气 & 拥堵<span v-if="liveCity" class="live-city">（{{ liveCity }}）</span>
           <select v-if="cityAttractions.length" v-model="crowdId" class="crowd-select">
             <option v-for="a in cityAttractions" :key="a.id" :value="a.id">{{ a.name }}</option>
           </select>
@@ -273,7 +273,7 @@ import { getWeather, weatherIcon, type WeatherForecast } from '@/api/weather'
 import MarkdownView from '@/components/common/MarkdownView.vue'
 import VoiceInputButton from '@/components/common/VoiceInputButton.vue'
 import { FULL_REGIONS, ALL_PLACE_NAMES, ALL_PROVINCES } from '@/utils/regions-full'
-import { parsePlanMapPoints } from '@/utils/plan-points'
+import { parsePlanMapPoints, type PlanMapData } from '@/utils/plan-points'
 
 const props = defineProps<{
   trip: Trip
@@ -310,8 +310,9 @@ const newItem = ref<{ name: string; city: string; day: number }>({ name: '', cit
 // ---- 保存线路实况：行程地图 + 目的地人流/拥堵 ----
 /** 地图天数切换：0=总览（全部安排），N=只看第 N 天 */
 const mapDay = ref(0)
-/** AI 规划原文里的「地图点」清单（每天 3-5 个具体地点）——行程地图的首选数据源 */
-const planPoints = computed<Record<number, string[]>>(() => parsePlanMapPoints(props.trip.planMarkdown || ''))
+/** AI 规划原文解析：地图点清单 + 每天城市上下文（跨城行程里第 6 天在漠河，打点就不能拿主城市编码） */
+const planMap = computed<PlanMapData>(() => parsePlanMapPoints(props.trip.planMarkdown || ''))
+const planPoints = computed<Record<number, string[]>>(() => planMap.value.points)
 const mapDays = computed(() => {
   const all = new Set<number>(items.value.map((it) => it.day || 1))
   Object.keys(planPoints.value).forEach((k) => all.add(Number(k)))
@@ -335,9 +336,17 @@ const tripRoutePlaces = computed<RoutePlace[]>(() => {
     const days = mapDay.value > 0 ? [mapDay.value] : keys
     for (const d of days) {
       for (const name of planPoints.value[d] || []) {
-        // 城市上下文按地点匹配协作条目（好友跨城提议的条目带自己的城市），
-        // 避免「长隆欢乐世界(广州)」用行程城市做地理编码而飘错位置
-        push(name, placeCity(name), mapDay.value > 0 ? 8 : 12)
+        // 城市上下文优先级：地点名括号提示（北极村旅游区（漠河））> 协作条目精确匹配 >
+        // 当天城市（住宿行/大交通解析，如第6天=漠河）> 行程主城市
+        const core = name.replace(/[（(][^（）()]*[）)]/g, '').trim()
+        const city =
+          planMap.value.pointCities[name] ||
+          planMap.value.pointCities[core] ||
+          placeCity(name) ||
+          planMap.value.dayCities[d] ||
+          props.trip.city ||
+          undefined
+        push(name, city, mapDay.value > 0 ? 8 : 12)
         if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
       }
       if (out.length >= (mapDay.value > 0 ? 8 : 12)) break
@@ -354,18 +363,19 @@ const tripRoutePlaces = computed<RoutePlace[]>(() => {
   return out
 })
 
-/** 目的地城市可查人流的景区列表（用于切换） */
+/** 目的地城市可查人流的景区列表（用于切换；城市跟随地图选中的天） */
 const cityAttractions = ref<Attraction[]>([])
 const crowdId = ref<number | null>(null)
 const crowdIdNum = computed(() => crowdId.value ?? 0)
 
-async function loadCityAttractions() {
-  const city = props.trip.city || ''
-  if (!city) return
+async function loadCityAttractions(city?: string) {
+  const c = city || props.trip.city || ''
+  if (!c) return
   try {
-    const res = await pageAttractions({ page: 1, size: 20, city })
+    const res = await pageAttractions({ page: 1, size: 20, city: c })
     cityAttractions.value = (res.data?.records || []).filter((a) => a.id != null)
     if (cityAttractions.value.length) crowdId.value = cityAttractions.value[0].id!
+    else crowdId.value = null
   } catch { /* 人流数据加载失败不影响主流程 */ }
 }
 
@@ -392,16 +402,31 @@ const weatherInfo = ref<{ temperature?: number; weather?: string; utilization?: 
 const cityWeather = ref<WeatherForecast | null>(null)
 const cityFirst = computed(() => cityWeather.value?.forecasts?.[0] || null)
 
-async function loadCityWeather() {
-  const city = props.trip.city || ''
-  if (!city) { cityWeather.value = null; return }
+async function loadCityWeather(city?: string) {
+  const c = city || props.trip.city || ''
+  if (!c) { cityWeather.value = null; return }
   try {
-    const res = await getWeather(city)
+    const res = await getWeather(c)
     cityWeather.value = res.data || null
   } catch { cityWeather.value = null }
 }
 
-watch(() => props.trip.city, () => { void loadCityWeather() }, { immediate: true })
+/** 实况卡片（天气/人流）跟随地图选中的天：第6天=漠河就看漠河的天气与实况；
+ *  总览或当天城市未知时回落行程主城市。重规划后 planMarkdown 更新会自动重算。 */
+const liveCity = ref(props.trip.city || '')
+watch(
+  [mapDay, () => planMap.value.dayCities, () => props.trip.city],
+  () => {
+    const c = planMap.value.dayCities[mapDay.value] || props.trip.city || ''
+    if (c && c !== liveCity.value) liveCity.value = c
+    else if (!c && liveCity.value !== (props.trip.city || '')) liveCity.value = props.trip.city || ''
+  },
+  { immediate: true }
+)
+watch(liveCity, (c) => {
+  void loadCityWeather(c)
+  void loadCityAttractions(c)
+}, { immediate: true })
 watch(crowdIdNum, async (id) => {
   if (!id) return
   try {
@@ -526,7 +551,9 @@ ${extraHint || ''}
 【务必精简】每天时间轴表格最多 4 行、每格不超过 20 字；严格只规划 ${replanDays.value} 天；每天以「第X天」开头；价格注明"参考"，不确定写"以官方为准"。`
 }
 
-/** 地图点名称 → 所属城市：优先按名称模糊匹配协作条目（好友跨城提议的条目带自己的城市） */
+/** 地图点名称 → 所属城市：优先按名称模糊匹配协作条目（好友跨城提议的条目带自己的城市）。
+ *  匹配不到条目时返回 undefined，由调用方决定回退（当天城市 → 行程主城市），
+ *  不在这里直接兜底主城市——跨城行程会把漠河的点位编码到长沙。 */
 function placeCity(name: string): string | undefined {
   const n = (name || '').trim()
   if (!n) return undefined
@@ -536,7 +563,7 @@ function placeCity(name: string): string | undefined {
     if (!a) return false
     return a === n || a.includes(n) || n.includes(a)
   })
-  return hit?.city || props.trip.city || undefined
+  return hit?.city || undefined
 }
 
 /** 覆盖校验：找出未出现在生成文本里的候选条目。
@@ -606,6 +633,13 @@ async function replanNow(silent: boolean) {
       return
     }
     await reload()
+    // 规划成果全部联动刷新：地图/时间轴随 planMarkdown 重算，
+    // 天气/目的地实况按新计划当天城市重查，酒店推荐重拉
+    const freshCity = planMap.value.dayCities[mapDay.value] || props.trip.city || ''
+    if (freshCity && freshCity !== liveCity.value) liveCity.value = freshCity
+    void loadCityWeather(freshCity || liveCity.value)
+    void loadCityAttractions(freshCity || liveCity.value)
+    void loadHotels()
     if (missing.length) {
       const tip = `${missing.length} 条候选以「补充安排」形式列入成果末尾：${missing.join('、')}`
       if (silent) ElMessage.info(`行程已重新规划，${tip}`)
@@ -1108,6 +1142,7 @@ onDeactivated(stopPolling)
 .map-pills .pill.on { background: var(--wenlv-primary); color: #fff; font-weight: 600; }
 .live-map-wrap { height: 380px; border-radius: 10px; overflow: hidden; }
 .crowd-select { margin-left: 8px; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--wenlv-border); background: var(--wenlv-card-bg); color: var(--wenlv-text); max-width: 230px; }
+.live-city { font-size: 12px; font-weight: 500; color: var(--wenlv-text-secondary, inherit); opacity: .85; margin-left: 2px; }
 
 /* 项目列表 */
 .day-group { margin-bottom: 16px; }
