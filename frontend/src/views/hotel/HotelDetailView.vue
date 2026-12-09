@@ -169,9 +169,9 @@ onMounted(load)
 .section { background: var(--wenlv-card-bg); border-radius: 8px; padding: 20px; }
 .section h3 { margin: 0 0 16px; font-size: 16px; }
 .price-calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
-.cal-day { border: 1px solid #f0f0f0; border-radius: 6px; padding: 8px; text-align: center; }
-.cal-day.weekend { background: #fff7f0; border-color: #ffddcc; }
-.cal-day.low { background: #f6ffed; }
+.cal-day { border: 1px solid var(--wenlv-border); border-radius: 6px; padding: 8px; text-align: center; }
+.cal-day.weekend { background: color-mix(in srgb, #ff7a45 12%, var(--wenlv-card-bg)); border-color: color-mix(in srgb, #ff7a45 30%, var(--wenlv-card-bg)); }
+.cal-day.low { background: color-mix(in srgb, #52c41a 10%, var(--wenlv-card-bg)); }
 .cal-date { font-size: 13px; font-weight: 600; }
 .cal-week { font-size: 11px; color: var(--wenlv-muted); }
 .cal-day.weekend .cal-week { color: #ff7a45; }

@@ -369,7 +369,7 @@ onUnmounted(() => {
 }
 
 .stat-icon.pending {
-  background: #fff4e6;
+  background: color-mix(in srgb, #e6a23c 16%, var(--wenlv-card-bg));
 }
 
 .stat-icon.today {
@@ -377,7 +377,7 @@ onUnmounted(() => {
 }
 
 .stat-icon.notice {
-  background: #f3edff;
+  background: color-mix(in srgb, #722ed1 14%, var(--wenlv-card-bg));
 }
 
 .stat-value {
@@ -473,7 +473,7 @@ onUnmounted(() => {
 }
 
 .notice-item.unread {
-  background: #fffbf2;
+  background: color-mix(in srgb, #e6a23c 12%, var(--wenlv-card-bg));
 }
 
 .notice-dot {

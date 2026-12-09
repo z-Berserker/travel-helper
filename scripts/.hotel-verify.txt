@@ -1,0 +1,17 @@
+cities=北京         -> code=0 count=10
+wohkoon者行孙酒店(北京国贸百子湾地铁站店)|city=北京
+北京首钢园香格里拉酒店大堂|city=北京
+新疆大厦贵宾楼大堂|city=北京
+cities=唐山,承德   -> code=0 count=10
+滦州宏光快捷宾馆|city=唐山
+永红宾馆(滦州火车站店)|city=唐山
+吉祥宾馆(垦丰大街店)|city=唐山
+city=北京          -> code=0 count=10
+wohkoon者行孙酒店(北京国贸百子湾地铁站店)|city=北京
+北京首钢园香格里拉酒店大堂|city=北京
+新疆大厦贵宾楼大堂|city=北京
+city=唐山市        -> code=0 count=0
+无参数             -> code=0 count=10
+滦州宏光快捷宾馆|city=唐山
+东城车站福安宾馆|city=云阳县
+包头九郡宾馆(九原万达横竖街店)|city=包头

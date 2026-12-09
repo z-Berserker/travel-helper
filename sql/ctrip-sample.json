@@ -1,0 +1,124 @@
+{
+ "total": 10,
+ "adopted": 9,
+ "results": [
+  {
+   "id": 2648,
+   "name": "禧龙宾馆(七台河店)",
+   "city": "七台河",
+   "grade": "A",
+   "ctripId": "4838277",
+   "ctripWord": "禧龙宾馆(七台河步行街店)",
+   "dist": 0.002,
+   "dice": 1,
+   "verify": "ok",
+   "titleName": "禧龙宾馆(七台河步行街店)"
+  },
+  {
+   "id": 2649,
+   "name": "七煤宾馆",
+   "city": "七台河",
+   "grade": "A2",
+   "ctripId": "5724867",
+   "ctripWord": "七台河七煤宾馆",
+   "dist": 0.007,
+   "dice": 0.4,
+   "verify": "ok",
+   "titleName": "七台河七煤宾馆"
+  },
+  {
+   "id": 2650,
+   "name": "勃利泰豪宾馆",
+   "city": "七台河",
+   "grade": "A2",
+   "ctripId": "6961062",
+   "ctripWord": "勃利泰豪宾馆",
+   "dist": 0.029,
+   "dice": 1,
+   "verify": "ok",
+   "titleName": "勃利泰豪宾馆"
+  },
+  {
+   "id": 2652,
+   "name": "七台河隆达宾馆",
+   "city": "七台河",
+   "grade": "A",
+   "ctripId": "2386639",
+   "ctripWord": "七台河隆达宾馆",
+   "dist": 0.014,
+   "dice": 1,
+   "verify": "ok",
+   "titleName": "七台河隆达宾馆"
+  },
+  {
+   "id": 2653,
+   "name": "七台河鑫升宾馆",
+   "city": "七台河",
+   "grade": "A",
+   "ctripId": "4837819",
+   "ctripWord": "七台河鑫升宾馆",
+   "dist": 0.006,
+   "dice": 1,
+   "verify": "ok",
+   "titleName": "七台河鑫升宾馆"
+  },
+  {
+   "id": 2654,
+   "name": "七台河365度时尚快捷宾馆",
+   "city": "七台河",
+   "grade": "A",
+   "ctripId": "6783667",
+   "ctripWord": "七台河365°时尚快捷宾馆",
+   "dist": 0.013,
+   "dice": 0.75,
+   "verify": "ok",
+   "titleName": "七台河365°时尚快捷宾馆"
+  },
+  {
+   "id": 2647,
+   "name": "金源宾馆(大同街)",
+   "city": "七台河",
+   "grade": "A2",
+   "ctripId": "2299468",
+   "ctripWord": "七台河金源宾馆",
+   "dist": 0.001,
+   "dice": 0.4,
+   "verify": "ok",
+   "titleName": "七台河金源宾馆"
+  },
+  {
+   "id": 2651,
+   "name": "爱尚快捷宾馆(旭日街)",
+   "city": "七台河",
+   "grade": "A2",
+   "ctripId": "1336947",
+   "ctripWord": "七台河爱尚快捷宾馆",
+   "dist": 0.014,
+   "dice": 0.4,
+   "verify": "ok",
+   "titleName": "七台河爱尚快捷宾馆"
+  },
+  {
+   "id": 2656,
+   "name": "勃利凯莱宾馆",
+   "city": "七台河",
+   "grade": "A2",
+   "ctripId": "8576699",
+   "ctripWord": "勃利凯莱宾馆",
+   "dist": 0.04,
+   "dice": 1,
+   "verify": "ok",
+   "titleName": "勃利凯莱宾馆"
+  },
+  {
+   "id": 2655,
+   "name": "七台河唯爱主题宾馆",
+   "city": "七台河",
+   "grade": "C",
+   "ctripId": "134388680",
+   "ctripWord": "唯爱主题宾馆",
+   "dist": 774.356,
+   "dice": 0.67
+  }
+ ]
+}

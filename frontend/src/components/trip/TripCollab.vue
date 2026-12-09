@@ -155,6 +155,7 @@
             </div>
             <div class="chat-input-bar">
               <input v-model="aiInput" class="chat-input" placeholder="问 AI 任何问题..." @keydown.enter="onAiEnter" :disabled="aiSending" />
+              <VoiceInputButton :disabled="aiSending" @interim="onVoiceInterim" @result="onVoiceResult" />
               <button class="chat-send" :disabled="aiSending || !aiInput.trim()" @click="doAiSend">{{ aiSending ? '…' : '发送' }}</button>
             </div>
           </template>
@@ -270,6 +271,7 @@ import { pageAttractions, type Attraction } from '@/api/attraction'
 import { chatStream } from '@/api/ai'
 import { getWeather, weatherIcon, type WeatherForecast } from '@/api/weather'
 import MarkdownView from '@/components/common/MarkdownView.vue'
+import VoiceInputButton from '@/components/common/VoiceInputButton.vue'
 import { FULL_REGIONS, ALL_PLACE_NAMES, ALL_PROVINCES } from '@/utils/regions-full'
 import { parsePlanMapPoints } from '@/utils/plan-points'
 
@@ -970,6 +972,18 @@ function onAddEnter(e: KeyboardEvent) {
 // ---- 问 AI：与「AI 伴游」一致的自由对话（流式） ----
 function onAiEnter(e: KeyboardEvent) {
   if (e.isComposing) return
+  doAiSend()
+}
+
+/** 语音识别中间结果：实时回显到输入框 */
+function onVoiceInterim(text: string) {
+  aiInput.value = text
+}
+
+/** 语音识别最终结果：自动发送（与 AI 伴游语音提问一致） */
+function onVoiceResult(text: string) {
+  if (aiSending.value) return
+  aiInput.value = text
   doAiSend()
 }
 

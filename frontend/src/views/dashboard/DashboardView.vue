@@ -313,17 +313,20 @@ onBeforeUnmount(() => {
   gap: 14px;
   padding: 10px 14px;
   border-radius: var(--wenlv-radius, 8px);
-  background: #fff7e6;
-  border: 1px solid #ffd591;
+  background: color-mix(in srgb, #e6a23c 14%, var(--wenlv-card-bg));
+  border: 1px solid color-mix(in srgb, #e6a23c 38%, var(--wenlv-card-bg));
   cursor: pointer;
   flex-wrap: wrap;
 }
-.alert-row.peak { background: #fff1f0; border-color: #ffccc7; }
-.alert-row:hover { filter: brightness(0.98); }
+.alert-row.peak {
+  background: color-mix(in srgb, #f56c6c 14%, var(--wenlv-card-bg));
+  border-color: color-mix(in srgb, #f56c6c 38%, var(--wenlv-card-bg));
+}
+.alert-row:hover { filter: brightness(0.97); }
 .alert-name { font-weight: 600; color: var(--wenlv-text); min-width: 120px; }
 .alert-city { font-size: 12px; color: var(--wenlv-muted); }
 .alert-bar { flex: 1; min-width: 140px; }
 .alert-count { font-size: 12px; color: var(--wenlv-muted); white-space: nowrap; }
 .alert-more { text-align: center; padding: 4px 0 8px; }
-.alert-empty { color: #52c41a; font-size: 13px; padding: 6px 0; }
+.alert-empty { color: var(--wenlv-success, #52c41a); font-size: 13px; padding: 6px 0; }
 </style>

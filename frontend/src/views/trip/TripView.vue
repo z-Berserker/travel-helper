@@ -174,6 +174,7 @@
           </div>
           <div class="ai-input-bar">
             <input v-model="aiInput" placeholder="任何旅游相关的问题都可以问我哦" @keydown.enter="aiAsk" />
+            <VoiceInputButton :disabled="planning" @interim="onVoiceInterim" @result="onVoiceResult" />
             <button class="ai-send" @click="planning ? stopAi() : aiAsk()">{{ planning ? '⏸' : '发送' }}</button>
           </div>
         </div>
@@ -308,6 +309,7 @@ import CulturePopup from '@/components/trip/CulturePopup.vue'
 import ShareDialog from '@/components/trip/ShareDialog.vue'
 import TripCollab from '@/components/trip/TripCollab.vue'
 import MarkdownView from '@/components/common/MarkdownView.vue'
+import VoiceInputButton from '@/components/common/VoiceInputButton.vue'
 import DayDetail from '@/components/trip/DayDetail.vue'
 import { parseItinerary, type Itinerary, type ItineraryDay } from '@/utils/markdown'
 import { pageAttractions, type Attraction } from '@/api/attraction'
@@ -635,6 +637,18 @@ function stopAi() {
 function quickAsk(q: string) {
   if (planning.value) return
   aiInput.value = q
+  aiAsk()
+}
+
+/** 语音识别中间结果：实时回显到输入框 */
+function onVoiceInterim(text: string) {
+  aiInput.value = text
+}
+
+/** 语音识别最终结果：自动发送（与 AI 伴游语音提问一致） */
+function onVoiceResult(text: string) {
+  if (planning.value) return
+  aiInput.value = text
   aiAsk()
 }
 
