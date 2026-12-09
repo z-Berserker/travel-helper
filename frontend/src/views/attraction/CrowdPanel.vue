@@ -69,6 +69,29 @@ const hourChartRef = ref<HTMLElement>()
 const trendChartRef = ref<HTMLElement>()
 let hourChart: echarts.ECharts | null = null
 let trendChart: echarts.ECharts | null = null
+// 折叠容器（v-show）内初始尺寸为 0：ResizeObserver 在容器变为可见/尺寸变化时自动 resize，避免图表空白
+let hourObserver: ResizeObserver | null = null
+let trendObserver: ResizeObserver | null = null
+
+function ensureHourChart(): echarts.ECharts | null {
+  if (!hourChartRef.value) return null
+  if (!hourChart) {
+    hourChart = echarts.init(hourChartRef.value)
+    hourObserver = new ResizeObserver(() => hourChart?.resize())
+    hourObserver.observe(hourChartRef.value)
+  }
+  return hourChart
+}
+
+function ensureTrendChart(): echarts.ECharts | null {
+  if (!trendChartRef.value) return null
+  if (!trendChart) {
+    trendChart = echarts.init(trendChartRef.value)
+    trendObserver = new ResizeObserver(() => trendChart?.resize())
+    trendObserver.observe(trendChartRef.value)
+  }
+  return trendChart
+}
 
 const levelTag = ref<'success' | 'warning' | 'danger' | 'info'>('info')
 const levelText = ref('')
@@ -96,18 +119,18 @@ function updateWeatherIcon(weather?: string) {
 }
 
 function renderHourChart() {
-  if (!hourChartRef.value) return
-  if (!hourChart) hourChart = echarts.init(hourChartRef.value)
+  const chart = ensureHourChart()
+  if (!chart) return
 
   if (!hourData.value.length) {
-    hourChart.clear()
-    hourChart.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } } })
+    chart.clear()
+    chart.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } } })
     return
   }
 
   const levelColors: Record<string, string> = { low: '#67c23a', medium: '#e6a23c', high: '#f56c6c', peak: '#f56c6c' }
   const colors = themeChartColors()
-  hourChart.setOption({
+  chart.setOption({
     tooltip: { trigger: 'axis', formatter: (p: any) => `${p[0].name}:00<br/>人数: ${p[0].value}` },
     xAxis: {
       type: 'category',
@@ -135,17 +158,17 @@ function renderHourChart() {
 }
 
 function renderTrendChart() {
-  if (!trendChartRef.value) return
-  if (!trendChart) trendChart = echarts.init(trendChartRef.value)
+  const chart = ensureTrendChart()
+  if (!chart) return
 
   if (!trendData.value.length) {
-    trendChart.clear()
-    trendChart.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } } })
+    chart.clear()
+    chart.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#999', fontSize: 14 } } })
     return
   }
 
   const colors = themeChartColors()
-  trendChart.setOption({
+  chart.setOption({
     tooltip: { trigger: 'axis' },
     xAxis: {
       type: 'category',
@@ -211,6 +234,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  hourObserver?.disconnect()
+  trendObserver?.disconnect()
   if (unsubscribeTheme) {
     unsubscribeTheme()
     unsubscribeTheme = null

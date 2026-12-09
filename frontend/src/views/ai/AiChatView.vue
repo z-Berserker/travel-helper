@@ -693,6 +693,28 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .chat-page { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; height: calc(100vh - 112px); }
+
+/* 手机端：会话栏改顶部堆叠区，聊天面板全宽，杜绝横向溢出 */
+@media (max-width: 768px) {
+  .chat-page {
+    grid-template-columns: 1fr;
+    height: auto;
+    gap: 12px;
+  }
+  .session-panel {
+    max-height: 220px;
+    padding: 12px;
+  }
+  .session-list {
+    max-height: 140px;
+    overflow-y: auto;
+  }
+  .chat-panel {
+    padding: 14px 12px;
+    min-height: 60vh;
+  }
+  .hotel-cards { max-width: 100%; }
+}
 .session-panel { background: var(--wenlv-card-bg); border-radius: var(--wenlv-radius, 8px); padding: 16px; display: flex; flex-direction: column; min-height: 0; }
 .new-btn { width: 100%; margin: 0 0 8px; }
 .clear-btn { width: 100%; margin: 0 0 12px; }

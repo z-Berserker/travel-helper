@@ -1,40 +1,72 @@
 <template>
   <el-container class="layout">
-    <el-aside width="216px" class="sidebar">
+    <!-- 桌面端侧栏 -->
+    <el-aside width="216px" class="sidebar" :class="{ mobileHidden: isMobile }">
       <div class="brand">
-        <img class="brand-mark" src="/images/icon-app.png" alt="觅行云小游" />
-        <span class="brand-text">云小游 · AI 伴游</span>
+        <img class="brand-mark" src="/images/icon-app.png" alt="CloudTour" />
+        <span class="brand-text">{{ t('brand.name') }}</span>
       </div>
-      <el-menu :default-active="activeMenu" router class="menu">
-        <el-menu-item index="/dashboard">工作台</el-menu-item>
-        <el-menu-item index="/attractions">{{ isAdmin ? '景区管理' : '景区浏览' }}</el-menu-item>
-        <el-menu-item index="/ai">AI 伴游</el-menu-item>
-
-        <el-menu-item index="/hotels">酒店排行</el-menu-item>
-        <el-menu-item index="/trips">协作行程</el-menu-item>
-        <el-menu-item index="/reminders">行程提醒</el-menu-item>
-        <el-menu-item index="/footprint">我的足迹</el-menu-item>
-        <el-menu-item index="/expenses">消费账单</el-menu-item>
-        <el-menu-item v-if="isAdmin" index="/users">用户管理</el-menu-item>
-        <el-menu-item index="/profile">个人中心</el-menu-item>
+      <el-menu :default-active="activeMenu" router class="menu" @select="onMenuSelect">
+        <el-menu-item index="/dashboard">{{ t('menu.dashboard') }}</el-menu-item>
+        <el-menu-item index="/attractions">{{ isAdmin ? t('menu.attractionsAdmin') : t('menu.attractions') }}</el-menu-item>
+        <el-menu-item index="/ai">{{ t('menu.ai') }}</el-menu-item>
+        <el-menu-item index="/hotels">{{ t('menu.hotels') }}</el-menu-item>
+        <el-menu-item index="/trips">{{ t('menu.trips') }}</el-menu-item>
+        <el-menu-item index="/reminders">{{ t('menu.reminders') }}</el-menu-item>
+        <el-menu-item index="/footprint">{{ t('menu.footprint') }}</el-menu-item>
+        <el-menu-item index="/expenses">{{ t('menu.expenses') }}</el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/users">{{ t('menu.users') }}</el-menu-item>
+        <el-menu-item index="/profile">{{ t('menu.profile') }}</el-menu-item>
       </el-menu>
     </el-aside>
+
+    <!-- 手机端抽屉侧栏 -->
+    <el-drawer v-model="drawerOpen" direction="ltr" size="220px" :with-header="false" class="mobile-drawer">
+      <div class="brand">
+        <img class="brand-mark" src="/images/icon-app.png" alt="CloudTour" />
+        <span class="brand-text">{{ t('brand.name') }}</span>
+      </div>
+      <el-menu :default-active="activeMenu" router class="menu" @select="onMenuSelect">
+        <el-menu-item index="/dashboard">{{ t('menu.dashboard') }}</el-menu-item>
+        <el-menu-item index="/attractions">{{ isAdmin ? t('menu.attractionsAdmin') : t('menu.attractions') }}</el-menu-item>
+        <el-menu-item index="/ai">{{ t('menu.ai') }}</el-menu-item>
+        <el-menu-item index="/hotels">{{ t('menu.hotels') }}</el-menu-item>
+        <el-menu-item index="/trips">{{ t('menu.trips') }}</el-menu-item>
+        <el-menu-item index="/reminders">{{ t('menu.reminders') }}</el-menu-item>
+        <el-menu-item index="/footprint">{{ t('menu.footprint') }}</el-menu-item>
+        <el-menu-item index="/expenses">{{ t('menu.expenses') }}</el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/users">{{ t('menu.users') }}</el-menu-item>
+        <el-menu-item index="/profile">{{ t('menu.profile') }}</el-menu-item>
+      </el-menu>
+    </el-drawer>
+
     <el-container>
       <el-header class="header">
-        <div class="crumb">{{ currentTitle }}</div>
+        <div class="header-left">
+          <button v-if="isMobile" type="button" class="hamburger" @click="drawerOpen = true" aria-label="menu">☰</button>
+          <div class="crumb">{{ currentTitle }}</div>
+        </div>
         <div class="header-right">
+          <button
+            type="button"
+            class="lang-switch"
+            :title="t('common.language')"
+            @click="toggleLocale"
+          >
+            {{ locale === 'en-US' ? '中文' : 'EN' }}
+          </button>
           <ThemeSwitcher />
           <ReminderBell />
           <el-dropdown @command="handleCommand">
             <span class="user-trigger">
-              {{ auth.user?.nickname || auth.user?.username || '未登录' }}
-              <span class="role-tag" :class="{ admin: isAdmin }">{{ isAdmin ? '管理员' : '普通用户' }}</span>
+              {{ auth.user?.nickname || auth.user?.username || t('header.notLoggedIn') }}
+              <span class="role-tag" :class="{ admin: isAdmin }">{{ isAdmin ? t('header.admin') : t('header.normalUser') }}</span>
               <span class="caret">▾</span>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="profile">个人中心</el-dropdown-item>
-                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+                <el-dropdown-item command="profile">{{ t('header.profile') }}</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>{{ t('header.logout') }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -52,13 +84,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import ReminderBell from '@/components/trip/ReminderBell.vue'
 import ThemeSwitcher from '@/components/common/ThemeSwitcher.vue'
+import { persistLocale } from '@/i18n'
 
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -71,7 +106,38 @@ const activeMenu = computed(() => {
   return route.path
 })
 
-const currentTitle = computed(() => (route.meta.title as string) || '工作台')
+const currentTitle = computed(() => {
+  const key = route.meta.i18nKey as string | undefined
+  return (key ? t(key) : '') || (route.meta.title as string) || t('menu.dashboard')
+})
+
+function toggleLocale() {
+  locale.value = locale.value === 'en-US' ? 'zh-CN' : 'en-US'
+  persistLocale(locale.value as import('@/i18n').AppLocale)
+}
+
+// 手机端：≤768px 隐藏侧栏，用抽屉
+const isMobile = ref(false)
+const drawerOpen = ref(false)
+let mediaQuery: MediaQueryList | null = null
+function syncMobile(e: MediaQueryList | MediaQueryListEvent) {
+  isMobile.value = e.matches
+  if (!isMobile.value) {
+    drawerOpen.value = false
+  }
+}
+onMounted(() => {
+  mediaQuery = window.matchMedia('(max-width: 768px)')
+  syncMobile(mediaQuery)
+  mediaQuery.addEventListener('change', syncMobile)
+})
+onBeforeUnmount(() => mediaQuery?.removeEventListener('change', syncMobile))
+
+function onMenuSelect() {
+  if (isMobile.value) {
+    drawerOpen.value = false
+  }
+}
 
 async function handleCommand(command: string) {
   if (command === 'profile') {
@@ -80,10 +146,13 @@ async function handleCommand(command: string) {
   }
   if (command === 'logout') {
     await auth.logout()
-    ElMessage.success('已退出登录')
+    ElMessage.success(t('header.logoutSuccess'))
     router.push('/login')
   }
 }
+
+// 语言切换时同步路由 meta 标题
+watch(locale, () => { /* currentTitle 由 computed 自动重算 */ })
 </script>
 
 <style scoped>
@@ -97,6 +166,44 @@ async function handleCommand(command: string) {
   display: flex;
   flex-direction: column;
   transition: background-color 0.26s ease, border-color 0.26s ease;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hamburger {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+  color: var(--wenlv-text);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.hamburger:hover { background: var(--wenlv-active-bg); }
+
+.lang-switch {
+  border: 1px solid var(--wenlv-border);
+  background: var(--wenlv-card-bg);
+  color: var(--wenlv-text);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.lang-switch:hover {
+  border-color: var(--wenlv-primary);
+  color: var(--wenlv-primary);
+}
+
+.mobile-drawer :deep(.el-drawer__body) {
+  padding: 0;
+  background: var(--wenlv-sidebar-bg);
 }
 
 .brand {
@@ -124,6 +231,7 @@ async function handleCommand(command: string) {
 .brand-text {
   font-weight: 600;
   font-size: 15px;
+  white-space: nowrap;
 }
 
 .menu {
@@ -168,7 +276,7 @@ async function handleCommand(command: string) {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
 }
 
 .caret {
@@ -193,5 +301,14 @@ async function handleCommand(command: string) {
 .main {
   padding: 24px;
   overflow-y: auto;
+}
+
+/* 手机端适配：≤768px 隐藏侧栏、收紧留白 */
+@media (max-width: 768px) {
+  .mobileHidden { display: none; }
+  .header { padding: 0 12px; }
+  .header-right { gap: 8px; }
+  .main { padding: 12px; }
+  .role-tag { display: none; }
 }
 </style>

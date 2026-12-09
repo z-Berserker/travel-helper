@@ -87,6 +87,8 @@ export function isSpeaking(): boolean {
 }
 
 export interface RecognizeHandlers {
+  /** 识别语言，如 zh-CN / en-US，默认 zh-CN */
+  lang?: string
   onStart?: () => void
   onResult: (text: string, isFinal: boolean) => void
   onEnd?: () => void
@@ -118,7 +120,7 @@ interface SpeechRecognitionResultLike {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike
 
-/** 创建中文语音识别器（每次调用创建新实例） */
+/** 创建语音识别器（每次调用创建新实例），lang 支持中/英切换 */
 export function createRecognizer(handlers: RecognizeHandlers): RecognizerHandle {
   if (typeof window === 'undefined') {
     return { supported: false, start: () => undefined, stop: () => undefined }
@@ -129,7 +131,7 @@ export function createRecognizer(handlers: RecognizeHandlers): RecognizerHandle 
     return { supported: false, start: () => undefined, stop: () => undefined }
   }
   const recognition = new Ctor()
-  recognition.lang = 'zh-CN'
+  recognition.lang = handlers.lang || 'zh-CN'
   recognition.continuous = false
   recognition.interimResults = true
   recognition.onstart = () => handlers.onStart?.()

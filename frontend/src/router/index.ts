@@ -7,13 +7,13 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/views/login/LoginView.vue'),
-      meta: { public: true, title: '登录' }
+      meta: { public: true, title: '登录', i18nKey: 'title.login' }
     },
     {
       path: '/register',
       name: 'register',
       component: () => import('@/views/register/RegisterView.vue'),
-      meta: { public: true, title: '注册' }
+      meta: { public: true, title: '注册', i18nKey: 'title.register' }
     },
     {
       path: '/',
@@ -24,74 +24,74 @@ const router = createRouter({
           path: 'dashboard',
           name: 'dashboard',
           component: () => import('@/views/dashboard/DashboardView.vue'),
-          meta: { title: '工作台' }
+          meta: { title: '工作台', i18nKey: 'title.dashboard' }
         },
         {
           path: 'attractions',
           name: 'attractions',
           component: () => import('@/views/attraction/AttractionListView.vue'),
-          meta: { title: '景区管理' }
+          meta: { title: '景区管理', i18nKey: 'title.attractions' }
         },
         {
           path: 'attractions/:id',
           name: 'attraction-detail',
           component: () => import('@/views/attraction/AttractionDetailView.vue'),
-          meta: { title: '景区详情' }
+          meta: { title: '景区详情', i18nKey: 'title.attractionDetail' }
         },
         {
           path: 'footprint',
           name: 'footprint',
           component: () => import('@/views/attraction/FootprintView.vue'),
-          meta: { title: '我的足迹' }
+          meta: { title: '我的足迹', i18nKey: 'title.footprint' }
         },
         {
           path: 'ai',
           name: 'ai',
           component: () => import('@/views/ai/AiChatView.vue'),
-          meta: { title: 'AI 伴游' }
+          meta: { title: 'AI 伴游', i18nKey: 'title.ai' }
         },
         {
 
           path: 'hotels',
           name: 'hotels',
           component: () => import('@/views/hotel/HotelListView.vue'),
-          meta: { title: '酒店排行' }
+          meta: { title: '酒店排行', i18nKey: 'title.hotels' }
         },
         {
           path: 'hotels/:id',
           name: 'hotel-detail',
           component: () => import('@/views/hotel/HotelDetailView.vue'),
-          meta: { title: '酒店详情' }
+          meta: { title: '酒店详情', i18nKey: 'title.hotelDetail' }
         },
         {
           path: 'trips',
           name: 'trips',
           component: () => import('@/views/trip/TripView.vue'),
-          meta: { title: '协作行程' }
+          meta: { title: '协作行程', i18nKey: 'title.trips' }
         },
         {
           path: 'reminders',
           name: 'reminders',
           component: () => import('@/views/trip/ReminderView.vue'),
-          meta: { title: '行程提醒' }
+          meta: { title: '行程提醒', i18nKey: 'title.reminders' }
         },
         {
           path: 'expenses',
           name: 'expenses',
           component: () => import('@/views/expense/ExpenseView.vue'),
-          meta: { title: '消费账单' }
+          meta: { title: '消费账单', i18nKey: 'title.expenses' }
         },
         {
           path: 'users',
           name: 'users',
           component: () => import('@/views/user/UserListView.vue'),
-          meta: { title: '用户管理', roles: ['ADMIN'] }
+          meta: { title: '用户管理', i18nKey: 'title.users', roles: ['ADMIN'] }
         },
         {
           path: 'profile',
           name: 'profile',
           component: () => import('@/views/profile/ProfileView.vue'),
-          meta: { title: '个人中心' }
+          meta: { title: '个人中心', i18nKey: 'title.profile' }
         }
       ]
     },

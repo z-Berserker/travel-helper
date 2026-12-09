@@ -33,6 +33,8 @@ services:
       DB_PORT: "3306"
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD}
+      # 高德 Web 服务 Key（天气查询 / 酒店兜底抓取；不填则相关接口返回友好降级提示）
+      AMAP_KEY: ${AMAP_KEY:-}
       # 可选：填了就启用 AI 对话
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}

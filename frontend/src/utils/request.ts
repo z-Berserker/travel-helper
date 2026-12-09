@@ -1,5 +1,6 @@
 import axios, { type AxiosResponse } from 'axios'
 import { ElMessage } from 'element-plus'
+import i18n from '@/i18n'
 
 export interface ApiResult<T> {
   code: number
@@ -24,7 +25,7 @@ request.interceptors.response.use(
   (response: AxiosResponse) => {
     const body = response.data as ApiResult<unknown>
     if (body.code !== 0) {
-      ElMessage.error(body.msg || '请求失败')
+      ElMessage.error(body.msg || i18n.global.t('common.requestFailed'))
       if (body.code === 401) {
         localStorage.removeItem('wenlv_token')
         localStorage.removeItem('wenlv_user')
@@ -45,7 +46,7 @@ request.interceptors.response.use(
         window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
       }
     }
-    ElMessage.error(error.response?.data?.msg || '网络异常，请稍后重试')
+    ElMessage.error(error.response?.data?.msg || i18n.global.t('common.networkError'))
     return Promise.reject(error)
   }
 )

@@ -51,7 +51,7 @@ public class WeatherService {
         }
         if (!amapClient.isConfigured()) {
             throw new com.wenlv.common.BusinessException(1003,
-                    "高德地图尚未配置：请在 application-local.yml 填写 amap.key");
+                    "地图服务暂未启用：天气功能需要配置高德服务 Key，当前不影响浏览与行程协作");
         }
         String adcode = resolveAdcode(city.trim());
         if (!StringUtils.hasText(adcode)) {

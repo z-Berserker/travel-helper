@@ -18,7 +18,13 @@
       </div>
     </div>
 
-    <!-- 协作主页：协商内容（行程安排编辑 / 成员 / 共识 / 讨论）。成果类内容在「规划成果」子页 -->
+    <!-- AI 重规划进行中的全局状态条（覆盖整页可见） -->
+    <div v-if="activeTab === 'collab' && replanning" class="replan-status-bar">
+      <span class="rs-spinner"></span>
+      AI 正在按最新候选安排重新编排行程，完成后「规划成果」会自动更新，无需手动刷新…
+    </div>
+
+    <!-- 协作主页：协商内容（行程安排编辑 / 成员 / 共识 / 讨论）+ 底部可折叠的规划成果 -->
     <div v-if="activeTab === 'collab'" class="collab-grid">
       <!-- 左：行程项目 -->
       <div class="col-items">
@@ -163,8 +169,101 @@
       </div>
     </div>
 
+    <!-- 协作主页底部：可折叠的规划成果条（AI 计划 / 行程地图 / 目的地实况 / 酒店推荐 / 天气，随最新候选自动更新） -->
+    <div v-if="activeTab === 'collab'" class="plan-collapse">
+      <button type="button" class="plan-collapse-head" @click="planExpanded = !planExpanded">
+        <span class="pc-title">
+          📋 规划成果
+          <span class="pc-sub">AI 行程计划 · 行程地图 · 目的地实况 · 酒店推荐 · 天气（随最新候选自动更新）</span>
+        </span>
+        <span class="pc-right">
+          <span class="plan-live-badge" :class="{ busy: replanning }">
+            <span class="live-dot"></span>{{ replanning ? 'AI 规划中…' : '实时同步' }}
+          </span>
+          <span class="pc-chevron" :class="{ open: planExpanded }">▾</span>
+        </span>
+      </button>
+      <div v-show="planExpanded" class="plan-collapse-body">
+        <div class="plan-page-tip">协商好了就在这里看成果：AI 行程计划、行程地图、目的地实况会随最新候选安排自动更新；要手动重排请回协作页点「✦ AI 重新规划」。</div>
+
+        <!-- AI 行程计划：黑字下拉条（与规划成果折叠条同风格），下拉展示具体规划 -->
+        <div class="plan-collapse plan-sub">
+          <button type="button" class="plan-collapse-head" @click="planDetailExpanded = !planDetailExpanded">
+            <span class="pc-title">📋 AI 行程计划<span class="pc-sub">下拉查看总览与分日时间轴</span></span>
+            <span class="pc-chevron" :class="{ open: planDetailExpanded }">▾</span>
+          </button>
+          <div v-show="planDetailExpanded" class="plan-collapse-body">
+            <template v-if="trip.planMarkdown">
+              <MarkdownView :text="trip.planMarkdown" compact />
+            </template>
+            <div v-else class="empty-hint small">还没有 AI 规划原文：添加候选安排后会自动生成，或点「✦ AI 重新规划」按当前候选生成</div>
+          </div>
+        </div>
+
+        <!-- 保存线路实况：行程地图 + 目的地人流/拥堵 -->
+        <div class="collab-live">
+        <div class="col-card">
+          <div class="col-title map-title">
+            🗺️ 行程地图
+            <span class="map-pills">
+              <span class="pill" :class="{ on: mapDay === 0 }" @click="mapDay = 0">总览</span>
+              <span v-for="d in mapDays" :key="d" class="pill" :class="{ on: mapDay === d }" @click="mapDay = d">第{{ d }}天</span>
+            </span>
+          </div>
+          <div class="live-map-wrap">
+            <BaiduMap :route-places="tripRoutePlaces" :connect="true" :zoom="6" />
+          </div>
+        </div>
+        <div class="col-card">
+          <div class="col-title">
+            🚦 目的地实况<span v-if="liveCity" class="live-city">（{{ liveCity }}）</span>
+            <select v-if="cityAttractions.length" v-model="crowdId" class="crowd-select">
+              <option v-for="a in cityAttractions" :key="a.id" :value="a.id">{{ a.name }}</option>
+            </select>
+          </div>
+          <CrowdPanel v-if="crowdIdNum > 0" :attraction-id="crowdIdNum" />
+          <div v-else class="empty-hint small">该城市暂无人流数据（覆盖已录入景区）</div>
+        </div>
+        <div class="col-card">
+          <div class="col-title">🏨 酒店推荐（{{ trip.city || '目的地' }} · 携程可订）</div>
+          <div v-loading="hotelLoading">
+            <div v-for="h in hotelList" :key="h.id" class="hotel-mini" @click="bookHotel(h)">
+              <div class="hm-name">{{ h.name }}</div>
+              <div class="hm-meta">⭐{{ h.rating || '-' }} · ¥{{ h.price }}/晚 · {{ h.city }}</div>
+              <span class="hm-book">携程预订 ↗</span>
+            </div>
+            <div v-if="!hotelList.length && !hotelLoading" class="empty-hint small">暂无推荐数据</div>
+          </div>
+        </div>
+        <div class="col-card">
+          <div class="col-title">🌤️ 实时天气 & 拥堵<span v-if="liveCity" class="live-city">（{{ liveCity }}）</span>
+            <select v-if="cityAttractions.length" v-model="crowdId" class="crowd-select">
+              <option v-for="a in cityAttractions" :key="a.id" :value="a.id">{{ a.name }}</option>
+            </select>
+          </div>
+          <div class="weather-box">
+            <div class="wx-main" v-if="cityFirst">
+              <span class="wx-temp">{{ cityFirst.dayTemp }}/{{ cityFirst.nightTemp }}°C</span>
+              <span class="wx-desc">{{ weatherIcon(cityFirst.dayWeather) }} {{ cityFirst.dayWeather }}转{{ cityFirst.nightWeather }}</span>
+            </div>
+            <div class="wx-main" v-else>
+              <span class="wx-temp">--</span>
+              <span class="wx-desc">暂无天气数据</span>
+            </div>
+            <div class="wx-crowd" v-if="weatherInfo?.capacity">
+              当前 {{ weatherInfo.count }}/{{ weatherInfo.capacity }} 人 · 容量利用 {{ weatherInfo.utilization }}%
+            </div>
+            <div class="wx-crowd muted-line">目的地景区暂无人流实况（仅覆盖已录入景区）</div>
+            <div class="wx-tip" v-if="cityWeather?.city">天气来源：{{ cityWeather.city }} · 高德天气（{{ cityWeather.reportTime }} 更新）</div>
+            <div class="wx-tip" v-else-if="crowdIdNum">数据来源：{{ (cityAttractions.find(a => a.id === crowdIdNum) || {}).name || '目的地景区' }}</div>
+          </div>
+        </div>
+        </div>
+      </div>
+    </div>
+
     <!-- 规划成果子页：好友协作协商好后，点「📋 规划成果」进入，查看 AI 行程计划 / 行程地图 / 目的地实况 -->
-    <div v-else class="plan-page">
+    <div v-if="activeTab === 'plan'" class="plan-page">
       <div class="plan-page-tip">协商好了就在这里看成果：AI 行程计划、行程地图、目的地实况会随最新候选安排自动更新；要手动重排请回协作页点「✦ AI 重新规划」。</div>
 
       <!-- AI 行程计划：保存线路时写入的 AI 原文（第一天该干嘛第二天该干嘛） -->
@@ -501,6 +600,10 @@ const replanning = ref(false)
 
 /** 页内视图：collab=协作协商主页；plan=规划成果子页（AI 计划 / 行程地图 / 目的地实况） */
 const activeTab = ref<'collab' | 'plan'>('collab')
+/** 协作主页底部「规划成果」折叠条展开态（默认收起） */
+const planExpanded = ref(false)
+/** 折叠条内「AI 行程计划」子下拉展开态（默认展开，下拉查看具体规划） */
+const planDetailExpanded = ref(true)
 
 /** 把全部候选安排整理成带序号的清单文本（未分配天数，AI 重排时统一排版） */
 function buildItemsDigest(): string {
@@ -1075,11 +1178,68 @@ onDeactivated(stopPolling)
 .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #52c41a; animation: livepulse 1.6s infinite; }
 @keyframes livepulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 
-.collab-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
+.collab-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+
+/* 右栏（成员/共识/讨论）拉伸填满左栏高度：讨论卡 flex:1 吃掉剩余空间，消除与规划成果折叠条之间的空白 */
+.col-side { height: 100%; }
+.col-side .chat-card { flex: 1; min-height: 260px; }
+.col-side .chat-list { max-height: none; flex: 1; min-height: 140px; }
+
+/* AI 重规划进行中的全局状态条 */
+.replan-status-bar {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px; padding: 10px 16px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.05));
+  border: 1px dashed #f0b429; border-radius: 10px;
+  color: #b45309; font-size: 13px; font-weight: 500;
+}
+.rs-spinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid #f0b429; border-top-color: transparent;
+  animation: rs-spin 0.8s linear infinite; flex-shrink: 0;
+}
+@keyframes rs-spin { to { transform: rotate(360deg); } }
 
 /* 规划成果子页（AI 计划 / 行程地图 / 目的地实况） */
 .plan-page { display: flex; flex-direction: column; gap: 16px; }
 .plan-page-tip { background: var(--wenlv-soft-bg, #f0f5f3); border: 1px dashed #bfd8cf; color: #5c7a6f; border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+
+/* 协作主页底部：可折叠「规划成果」条 */
+.plan-collapse { margin-top: 18px; }
+.plan-collapse-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 13px 18px;
+  background: var(--wenlv-card-bg); border: 1px solid var(--wenlv-border);
+  border-radius: 12px; cursor: pointer; text-align: left;
+  transition: border-color .15s, box-shadow .15s;
+}
+.plan-collapse-head:hover { border-color: var(--wenlv-primary); box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+.pc-title { font-size: 14.5px; font-weight: 600; color: var(--wenlv-text); display: flex; flex-direction: column; gap: 3px; }
+.pc-sub { font-size: 12px; font-weight: 400; color: var(--wenlv-muted); }
+.pc-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.plan-live-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; font-weight: 600; color: #16a34a;
+  background: rgba(34, 197, 94, 0.12); border-radius: 12px; padding: 3px 10px;
+  white-space: nowrap;
+}
+.plan-live-badge .live-dot { background: #22c55e; }
+.plan-live-badge.busy { color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
+.plan-live-badge.busy .live-dot { background: #f59e0b; animation: livepulse 0.9s infinite; }
+.pc-chevron { color: var(--wenlv-muted); transition: transform .2s ease; font-size: 13px; }
+.pc-chevron.open { transform: rotate(180deg); }
+.plan-collapse-body {
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 16px 18px; margin-top: -8px;
+  background: var(--wenlv-card-bg);
+  border: 1px solid var(--wenlv-border); border-top: none;
+  border-radius: 0 0 12px 12px;
+}
+@media (max-width: 768px) {
+  .plan-collapse-head { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; }
+  .pc-sub { display: none; }
+  .plan-collapse-body { padding: 12px 14px; }
+}
 .col-items, .col-side { display: flex; flex-direction: column; gap: 18px; }
 .col-card { background: var(--wenlv-card-bg); border-radius: 12px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
 .col-title { font-size: 15px; font-weight: 600; color: var(--wenlv-text); margin-bottom: 14px; }
@@ -1122,7 +1282,14 @@ onDeactivated(stopPolling)
 .map-picker-dialog :deep(.el-dialog__body) { padding: 0; }
 
 /* 保存线路实况：行程地图 + 目的地人流 */
-.collab-live { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; align-items: start; }
+/* 同行卡片等高拉伸（默认 stretch），行程地图自动撑满避免下方大片空白 */
+.collab-live { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.collab-live .col-card { display: flex; flex-direction: column; }
+.collab-live .live-map-wrap { flex: 1; height: auto; min-height: 380px; }
+@media (max-width: 768px) {
+  .collab-live { grid-template-columns: 1fr; }
+  .collab-live .live-map-wrap { min-height: 300px; }
+}
 .hotel-mini { display: flex; align-items: center; gap: 10px; background: var(--wenlv-soft-bg); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
 .hotel-mini:hover { background: var(--wenlv-primary-soft); }
 .hotel-mini:last-child { margin-bottom: 0; }

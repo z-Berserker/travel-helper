@@ -182,7 +182,7 @@ public class AmapClient {
     private void ensureConfigured() {
         if (!properties.isConfigured()) {
             throw new BusinessException(1003,
-                    "高德地图尚未配置：请在 application-local.yml 填写 amap.key");
+                    "地图服务暂未启用：需要配置高德服务 Key 后才能使用地图相关功能");
         }
     }
 
