@@ -1,0 +1,13 @@
+# MySQL client charset fix:
+# docker-entrypoint imports sql/ seed files with the mysql CLI client, whose
+# default charset (latin1) mangles UTF-8 Chinese content on write.
+# This file is mounted read-only to /etc/mysql/conf.d/charset.cnf.
+[client]
+default-character-set = utf8mb4
+
+[mysql]
+default-character-set = utf8mb4
+
+[mysqld]
+character-set-server = utf8mb4
+collation-server = utf8mb4_0900_ai_ci
