@@ -3,6 +3,10 @@
 > 云端资源已于 2026-12-10 销毁（11 个资源：ECS/VPC/子网/安全组/EIP/KPS 密钥对，费用归零）。
 > 数据库备份保留在 `D:\ict\wenlv-demo-backup\wenlv_backup_20261210.sql`（107MB，含全部行程/用户/评论数据）。
 > 按本文档可在 20~30 分钟内完整复现云端部署。
+>
+> 🔒 **安全约定（2026-12-10 起）**：本文件与整个仓库**不含任何明文密钥**。HW_ACCESS_KEY / HW_SECRET_KEY /
+> MAAS_API_KEY / AMAP_KEY 全部在运行前以 PowerShell 环境变量注入（见第二节）。此前曾发生密钥明文入库事故，
+> 涉事密钥均已**轮换作废**——即使从 Git 历史翻到旧值也无法使用。
 
 ## 一、前置条件（本机一次性配置）
 
@@ -11,14 +15,14 @@
 2. **terraform**：`C:\Users\zs\.codearts\bin\terraform.exe`（v1.9.8）—— 已安装
 3. **Git Bash**：`C:\Users\zs\.workbuddy\binaries\PortableGit\versions\1.2.0\bin`（bash/ssh/scp）—— 已有
 4. **AK/SK**：子用户 `auto-deploy`（IAM 权限：ECS/VPC/EVS 管理 + IMS/KMS 查询）
-   - AK=`<你的HW_ACCESS_KEY>`（已写入下方命令，如已轮换需替换）
+   - 在华为云 IAM 控制台生成新访问密钥后，只写入本机环境变量（见第二节），不写入任何文件
 5. **gitee 代码**：https://gitee.com/zuimengmiexin/wenlv-demo.git（含全部修复：i18n/分段折叠/缓存头/amap/nginx 超时）
 
 ## 二、一键部署（PowerShell，整段粘贴执行）
 
 ```powershell
 $env:PATH = "C:\Users\zs\.codearts\bin;C:\Users\zs\.workbuddy\binaries\PortableGit\versions\1.2.0\bin;$env:PATH"
-$env:HW_ACCESS_KEY = "<你的HW_ACCESS_KEY>"
+$env:HW_ACCESS_KEY = "<你的HW_ACCESS_KEY>"        # 运行前手动填入，勿写进任何文件
 $env:HW_SECRET_KEY = "<你的HW_SECRET_KEY>"
 python C:\Users\zs\.codearts\skills\auto-deploy\scripts\auto_deploy.py `
   --repo D:\ict\wenlv-demo --app-name wenlv-demo --region cn-north-4 `
@@ -46,7 +50,7 @@ ssh -i "D:\ict\wenlv-demo\.auto-deploy\keys\auto-deploy-key-wenlv-demo" root@$EI
   "sudo docker exec -i wenlv-mysql sh -c 'mysql --default-character-set=utf8mb4 -uroot -p`$MYSQL_ROOT_PASSWORD' < /tmp/restore.sql 2>/dev/null && echo RESTORED"
 ```
 
-> ⚠️ 注意：备份里的用户密码 hash 对应当时的账号（admin/演示账号口令（见本地备注） 等）。
+> ⚠️ 注意：备份内含历史账号口令 hash 与登录日志，仅限本机保存，勿公开传播；演示账号口令见本地备注。
 > ⚠️ 若新部署的 DB_PASSWORD 与备份无关，恢复数据不影响（备份含建库语句）。
 
 ## 四、部署后验证清单
@@ -62,7 +66,7 @@ ssh -i "D:\ict\wenlv-demo\.auto-deploy\keys\auto-deploy-key-wenlv-demo" root@$EI
 
 ```powershell
 $env:PATH = "C:\Users\zs\.codearts\bin;C:\Users\zs\.workbuddy\binaries\PortableGit\versions\1.2.0\bin;$env:PATH"
-$env:HW_ACCESS_KEY = "<你的HW_ACCESS_KEY>"
+$env:HW_ACCESS_KEY = "<你的HW_ACCESS_KEY>"        # 运行前手动填入，勿写进任何文件
 $env:HW_SECRET_KEY = "<你的HW_SECRET_KEY>"
 python C:\Users\zs\.codearts\skills\auto-deploy\scripts\destroy.py --workdir D:\ict\wenlv-demo\.auto-deploy\terraform
 # 交互输入 yes；非交互环境直接运行：
