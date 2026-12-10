@@ -80,3 +80,15 @@ export function markNotificationRead(id: number) {
 export function markAllNotificationsRead() {
   return request.post<unknown, ApiResult<void>>('/notifications/read-all')
 }
+
+export interface ReminderSyncResult {
+  created: number
+  updated: number
+  removed: number
+  skipped?: string
+}
+
+/** AI 重新规划完成后同步行程提醒：按规划天数生成/更新每日行程提醒 + 补建出发提醒 */
+export function syncTripReminders(tripId: number) {
+  return request.post<unknown, ApiResult<ReminderSyncResult>>(`/reminders/sync/${tripId}`)
+}

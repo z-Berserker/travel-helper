@@ -175,7 +175,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { chatStream, clearSessions, deleteSession, listMessages, listSessions, type AiSession } from '@/api/ai'
 import { recommend, type Hotel } from '@/api/hotel'
-import { nearbyAttractions, type NearbyAttraction } from '@/api/attraction'
+import { ipLocate, nearbyAttractions, type NearbyAttraction } from '@/api/attraction'
 import { buildCtripUrl } from '@/utils/ctrip'
 import { createRecognizer, getSpeechSupport, speak, stopSpeaking } from '@/utils/speech'
 import MarkdownView from '@/components/common/MarkdownView.vue'
@@ -201,7 +201,8 @@ const FAMOUS_SPOTS = [
   { name: '杭州西湖', keyword: '西湖', latitude: 30.2461, longitude: 120.149 },
   { name: '上海外滩', keyword: '外滩', latitude: 31.2397, longitude: 121.489 },
   { name: '成都宽窄巷子', keyword: '宽窄巷子', latitude: 30.6697, longitude: 104.0554 },
-  { name: '西安秦始皇兵马俑', keyword: '兵马俑', latitude: 34.3841, longitude: 109.2785 }
+  { name: '西安秦始皇兵马俑', keyword: '兵马俑', latitude: 34.3841, longitude: 109.2785 },
+{ name: '岳麓山—橘子洲旅游区', keyword: '岳麓山', latitude: 28.194667, longitude: 112.943373 }
 ]
 
 const sessions = ref<AiSession[]>([])
@@ -402,7 +403,8 @@ function toggleVoiceMode() {
   }
   voiceMode.value = true
   if (!support.geolocation) {
-    ElMessage.warning('当前浏览器不支持定位，请使用「模拟位置」演示')
+    ElMessage.warning('当前浏览器不支持定位，尝试 IP 定位兜底')
+    void fallbackIpLocation()
     return
   }
   locating.value = true
@@ -434,10 +436,26 @@ function onPosition(pos: GeolocationPosition) {
 
 function onPositionError(error: GeolocationPositionError) {
   locating.value = false
-  const message = error.code === error.PERMISSION_DENIED
-    ? '定位权限被拒绝，请在浏览器中允许定位或使用模拟位置'
-    : '定位失败，请检查网络或 GPS 信号'
-  ElMessage.warning(message)
+  // 浏览器原生定位失败（权限拒绝/超时/非安全上下文）→ 高德 IP 定位兜底，城市级精度
+  void fallbackIpLocation()
+}
+
+/** 高德 IP 定位兜底：桌面浏览器定位服务境内常不可用、非 HTTPS 环境被禁用，降级到城市级坐标 */
+async function fallbackIpLocation() {
+  try {
+    const res = await ipLocate()
+    const { latitude, longitude, city } = res.data
+    position.value = { latitude, longitude, accuracy: 8000 }
+    lastQueryAt = 0
+    lastQueryLat = latitude
+    lastQueryLng = longitude
+    ElMessage.success(`浏览器定位不可用，已通过 IP 定位到「${city || '您所在城市'}」（城市级精度）`)
+    await loadNearby(latitude, longitude)
+  } catch {
+    ElMessage.warning('定位失败，可选取下方著名景点（模拟位置）演示')
+  } finally {
+    locating.value = false
+  }
 }
 
 function stopLocating() {
@@ -523,7 +541,8 @@ async function applyFamousSpot(spot: { name: string; keyword: string; latitude: 
 /** 主动重新获取一次定位（watchPosition 之外的一次性兜底） */
 function requestLocation() {
   if (!support.geolocation) {
-    ElMessage.warning('当前浏览器不支持定位，可选取下方著名景点演示')
+    ElMessage.warning('当前浏览器不支持定位，尝试 IP 定位兜底')
+    void fallbackIpLocation()
     return
   }
   locating.value = true

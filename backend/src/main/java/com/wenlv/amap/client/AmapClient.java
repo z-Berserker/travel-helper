@@ -124,6 +124,20 @@ public class AmapClient {
         return root.path("geocodes").path(0).path("adcode").asText("");
     }
 
+    /**
+     * 高德 IP 定位：定位到城市级坐标（浏览器原生定位不可用时的兜底）。
+     * 端点：/v3/ip?key=...&ip=...；ip 传空时按请求来源 IP 定位。
+     * 返回 rectangle 为"左下角经纬度|右上角经纬度"，由调用方取中心点。
+     */
+    public JsonNode ipLocation(String ip) {
+        ensureConfigured();
+        StringBuilder url = new StringBuilder(BASE_URL + "/v3/ip?key=" + encode(properties.getKey()));
+        if (StringUtils.hasText(ip)) {
+            url.append("&ip=").append(encode(ip));
+        }
+        return getJson(url.toString(), "高德IP定位");
+    }
+
     /** 统一的 GET 请求 + 错误处理 */
     private JsonNode getJson(String url, String actionName) {
         try {

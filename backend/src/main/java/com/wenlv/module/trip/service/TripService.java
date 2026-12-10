@@ -11,6 +11,7 @@ import com.wenlv.module.user.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -108,12 +109,13 @@ public class TripService {
         return trip;
     }
 
-    /** 更新行程基础信息（标题/城市/起止日期）；出发日期首次补填时自动生成出发提醒 */
+    /** 更新行程基础信息（标题/城市/起止日期）；填了出发日期即自动生成出发提醒 + 按已有规划同步每日行程提醒 */
     @Transactional(rollbackFor = Exception.class)
-    public Trip updateTrip(Long tripId, Trip patch) {
+    public Trip updateTrip(Long tripId, Trip patch, User user) {
         Trip trip = tripMapper.selectById(tripId);
         if (trip == null) throw new BusinessException(404, "行程不存在");
         boolean hadStart = trip.getStartDate() != null;
+        LocalDate oldStart = trip.getStartDate();
         if (patch.getTitle() != null && !patch.getTitle().isBlank()) trip.setTitle(patch.getTitle());
         if (patch.getCity() != null && !patch.getCity().isBlank()) trip.setCity(patch.getCity());
         if (patch.getStartDate() != null) trip.setStartDate(patch.getStartDate());
@@ -121,9 +123,11 @@ public class TripService {
         // AI 规划原文：协作页「AI 重新规划」生成后保存，行程地图按其「地图点」解析
         if (patch.getPlanMarkdown() != null && !patch.getPlanMarkdown().isBlank()) trip.setPlanMarkdown(patch.getPlanMarkdown());
         tripMapper.updateById(trip);
-        // 之前没填出发日期、这次补填了 → 自动生成出发前 1 天的提醒
-        if (!hadStart && trip.getStartDate() != null) {
-            reminderService.createDefaultStartReminder(trip);
+        boolean startChanged = trip.getStartDate() != null && (!hadStart || !trip.getStartDate().equals(oldStart));
+        if (startChanged) {
+            // 填了/改了出发日期 → 自动同步提醒：出发提醒（缺失补建、pending 重算时间）+ 已有规划的每日行程提醒
+            // （无规划文本时每日部分安全跳过，仅保证出发提醒）
+            reminderService.syncRemindersFromPlan(user, tripId);
         }
         realtime.publish(tripId, "trip");
         return trip;

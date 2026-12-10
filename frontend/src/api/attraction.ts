@@ -151,6 +151,19 @@ export interface NearbyAttraction extends Attraction {
   coverImageSigned?: string
 }
 
+export interface IpLocation {
+  city: string
+  adcode: string
+  latitude: number
+  longitude: number
+}
+
+/** 高德 IP 定位兜底：浏览器原生定位不可用时获取城市级坐标 */
+export function ipLocate() {
+  return request.get<unknown, ApiResult<IpLocation>>('/location/ip')
+}
+
+
 /** 查询当前位置附近 radiusKm 公里内的景区，按距离从近到远排序 */
 export function nearbyAttractions(params: {
   latitude: number

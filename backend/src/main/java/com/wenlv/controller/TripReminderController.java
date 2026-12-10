@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 行程提醒与站内通知接口。
@@ -59,6 +60,13 @@ public class TripReminderController {
     public Result<Void> delete(@AuthenticationPrincipal User user, @PathVariable Long id) {
         reminderService.delete(user, id);
         return Result.ok(null);
+    }
+
+    /** AI 重新规划完成后同步行程提醒：按规划天数生成/更新每日行程提醒 + 补建出发提醒 */
+    @PostMapping("/reminders/sync/{tripId}")
+    public Result<Map<String, Object>> syncFromPlan(@AuthenticationPrincipal User user,
+                                                    @PathVariable Long tripId) {
+        return Result.ok(reminderService.syncRemindersFromPlan(user, tripId));
     }
 
     // ---------- 站内通知 ----------

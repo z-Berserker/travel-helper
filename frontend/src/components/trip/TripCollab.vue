@@ -411,6 +411,7 @@ import { openCtripLink } from '@/utils/ctrip'
 import { getCurrentCrowd } from '@/api/crowd'
 import { pageAttractions, type Attraction } from '@/api/attraction'
 import { chatStream } from '@/api/ai'
+import { syncTripReminders } from '@/api/reminder'
 import { getWeather, weatherIcon, type WeatherForecast } from '@/api/weather'
 import MarkdownView from '@/components/common/MarkdownView.vue'
 import VoiceInputButton from '@/components/common/VoiceInputButton.vue'
@@ -702,13 +703,32 @@ const replanDays = computed(() => {
   return m ? Math.max(1, Number(m[1])) : 5
 })
 
+/** 成员跨城提议涉及的城市（与主目的地不同）：
+ *  旧版 prompt 只写「目的地：主城市」，AI 会因"不在目的地"丢弃跨城提议（如主目的地广州、提议岳麓山在长沙）；
+ *  显式列出这些城市并在目的地行声明必须纳入，从源头消除矛盾。 */
+const replanExtraCities = computed(() => {
+  const main = (props.trip.city || '').trim()
+  const set = new Set<string>()
+  flatItems.value.forEach(it => {
+    const c = (it.city || '').trim()
+    if (c && c !== main) set.add(c)
+  })
+  return [...set]
+})
+
 function buildReplanPrompt(extraHint?: string): string {
   const digest = buildItemsDigest()
-  return `请根据以下协作行程的候选安排清单，重新设计一份 ${replanDays.value} 天行程（目的地：${props.trip.city || '见清单'}；行程主题：${props.trip.title}）。
+  const mainCity = (props.trip.city || '').trim()
+  const extraCities = replanExtraCities.value
+  const destLine = `（主目的地：${mainCity || '见清单'}；行程主题：${props.trip.title}${extraCities.length ? `；成员跨城提议还涉及：${extraCities.join('、')}` : ''}）。`
+  const crossCityRule = extraCities.length
+    ? `\n【成员跨城提议（强制纳入）】上列"成员跨城提议还涉及"的城市来自成员的明确提议，这些城市的候选条目与主目的地条目同等重要：必须为它们安排专门的天数（可利用抵达/返程日的顺路衔接，或单独一天），并在时间轴表格中注明高铁/航班等大交通。严禁以"不在主目的地范围"为由丢弃、省略或降级为"可选"。`
+    : ''
+  return `请根据以下协作行程的候选安排清单，重新设计一份 ${replanDays.value} 天行程${destLine}
 
 【现有候选安排（全部成员共同添加，尚未分配天数——天数归属与先后顺序由你统一排版）】
 ${digest}
-
+${crossCityRule}
 【重规划要求（强制，按优先级排序）】
 1.【最高优先级】清单中的每一条都必须出现在新行程里：既要在「二、分日时间轴」对应天的表格中**逐字出现条目名**，也要写进当天「## 地图点」的地点列表——漏掉任何一条即为不合格输出。若某条目与主线地理跨度很大（如跨省远端景点），也必须为它安排专门的天数或半天，并在表格中注明高铁/航班等大交通方式，**严禁丢弃、省略或写成"可选"**。
 2. 可以根据地理顺路原则调整条目所属天数与先后顺序（此优先级低于上一条）；条目不足或天数富余时，可补充同区域的合理景点凑满 ${replanDays.value} 天。
@@ -764,7 +784,14 @@ function findMissingItems(text: string): string[] {
       const core = name.replace(/（[^）]*）|\([^)]*\)/g, '').replace(/^(飞|到|去|逛|玩|高铁|回)+/, '').trim()
       if (!core || core.length < 2) return false
       const shortCore = core.replace(/(旅游区|景区|度假村|风景区|度假区)$/, '').trim()
-      const hit = text.includes(core) || (shortCore.length >= 3 && text.includes(shortCore))
+      // 复合名拆别名：AI 常把「岳麓山—橘子洲旅游区」简写成「岳麓山」——按破折号/间隔号拆段，
+      // 任一段（≥2 字）出现即视为已覆盖，避免误判缺失触发无意义重试
+      const aliases = core.split(/[—–\-·・、]+/)
+        .map(s => s.replace(/(旅游区|景区|度假村|风景区|度假区)$/, '').trim())
+        .filter(s => s.length >= 2)
+      const hit = text.includes(core)
+        || (shortCore.length >= 3 && text.includes(shortCore))
+        || aliases.some(a => text.includes(a))
       return !hit
     })
     .map(({ name, city }) => `${name}${city ? `（${city}）` : ''}`)
@@ -820,6 +847,13 @@ async function replanNow(silent: boolean) {
       return
     }
     await reload()
+    // AI 规划完成 → 自动同步行程提醒（按规划天数生成每日提醒 + 补建出发提醒；静默失败不阻断）
+    void syncTripReminders(props.trip.id).then((res) => {
+      const n = (res.data?.created || 0) + (res.data?.updated || 0)
+      if (n > 0) {
+        ElMessage.info(`已自动同步 ${n} 条行程提醒，可在「行程提醒」页查看`)
+      }
+    }).catch(() => {})
     // 规划成果全部联动刷新：地图/时间轴随 planMarkdown 重算，
     // 天气/目的地实况按新计划当天城市重查，酒店推荐重拉
     const freshCity = planMap.value.dayCities[mapDay.value] || props.trip.city || ''
