@@ -21,6 +21,23 @@
 
 ## 二、一键部署（PowerShell，整段粘贴执行）
 
+### 推荐：deploy-cloud.ps1（自动注入 AMAP_KEY，防复发）
+
+```powershell
+$env:HW_ACCESS_KEY = "<你的HW_ACCESS_KEY>"        # 运行前手动填入，勿写进任何文件
+$env:HW_SECRET_KEY = "<你的HW_SECRET_KEY>"
+D:\ict\wenlv-demo\deploy-cloud.ps1 -DbPassword "你的数据库密码"
+# 试运行（不实际部署，校验密钥是否齐全）：加 -DryRun
+```
+
+> ⚠️ **防复发（2026-12-15 起）**：曾发生 AMAP_KEY 只改了云端 .env、部署命令漏带
+> `--env "AMAP_KEY=..."`，重新部署后问题复发。本脚本自动从 `scripts\.env.local`
+> （已被 .gitignore 忽略，不入库）读取 AMAP_KEY / LLM_API_KEY 并以 `--env` 注入，
+> **AMAP_KEY 缺失会直接报错中止**。若手动执行下方原版命令，必须保留
+> `--env "AMAP_KEY=..."` 行，值取自 `scripts\.env.local`。
+
+### 原版手动命令（备用）
+
 ```powershell
 $env:PATH = "C:\Users\zs\.codearts\bin;C:\Users\zs\.workbuddy\binaries\PortableGit\versions\1.2.0\bin;$env:PATH"
 $env:HW_ACCESS_KEY = "<你的HW_ACCESS_KEY>"        # 运行前手动填入，勿写进任何文件
